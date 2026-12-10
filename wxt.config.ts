@@ -13,6 +13,16 @@ export default defineConfig({
 		// warning), which tells a YouTube tab that predates an install or update — and
 		// so has no content script yet — apart from a tab on another site.
 		permissions: ['storage', 'activeTab'],
+		...(browser === 'safari' && {
+			content_scripts: [
+				{
+					matches: ['*://*.youtube.com/*'],
+					js: ['injected.js'],
+					world: 'MAIN',
+					run_at: 'document_start',
+				},
+			],
+		}),
 		// Grayscale toolbar icon by default; the background script swaps in the
 		// colored set per tab while on a video (see entrypoints/background.ts). The
 		// disabled set is produced by modules/generate-disabled-icons.ts.
@@ -60,7 +70,10 @@ export default defineConfig({
 		},
 		web_accessible_resources: [
 			{
-				resources: ['signalsmith-processor.js', 'injected.js'],
+				resources: [
+					'signalsmith-processor.js',
+					browser === 'safari' ? 'safari-worklet-url.js' : 'injected.js',
+				],
 				matches: ['*://*.youtube.com/*'],
 			},
 		],

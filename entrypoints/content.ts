@@ -3,6 +3,7 @@ import { storage } from 'wxt/utils/storage'
 import { formatSemitones } from '@/lib/format'
 import {
 	APPLY_EVENT,
+	CONNECT_EVENT,
 	PLAYING_EVENT,
 	STATUS_EVENT,
 	logSendFailure,
@@ -44,26 +45,41 @@ export default defineContentScript({
 		// so YouTube's CSP doesn't block it — which is also why this isn't WXT's
 		// `injectScript`: on MV2 (our Firefox build) it inlines the script text.
 		//
-		// The element doubles as the private channel to the page script: we talk over
-		// CustomEvents dispatched on it, where `window.postMessage` would broadcast
-		// every message to every script in the page. It is removed from the DOM once
-		// loaded; events still dispatch on a detached element.
+		// Both injection paths use the same detached element for later messages.
+		// Safari's page CSP can block a script element even with a web-accessible URL,
+		// so Safari registers the page script in the manifest instead.
 		const channel = document.createElement('script')
-		const injected = new Promise<void>((resolve, reject) => {
-			channel.src = browser.runtime.getURL('/injected.js')
-			channel.addEventListener(
-				'load',
-				() => {
-					channel.remove()
-					resolve()
-				},
-				{ once: true },
-			)
-			channel.addEventListener('error', () => reject(new Error('failed to inject audio engine')), {
-				once: true,
-			})
-			;(document.head ?? document.documentElement).append(channel)
-		})
+		const injected =
+			import.meta.env.BROWSER === 'safari'
+				? // Register status and player listeners before the synchronous handshake.
+					Promise.resolve().then(() => {
+						document.documentElement.append(channel)
+						try {
+							const event = new Event(CONNECT_EVENT, { bubbles: true, cancelable: true })
+							if (channel.dispatchEvent(event)) throw new Error('failed to connect audio engine')
+						} finally {
+							channel.remove()
+						}
+					})
+				: new Promise<void>((resolve, reject) => {
+						channel.src = browser.runtime.getURL('/injected.js')
+						channel.addEventListener(
+							'load',
+							() => {
+								channel.remove()
+								resolve()
+							},
+							{ once: true },
+						)
+						channel.addEventListener(
+							'error',
+							() => reject(new Error('failed to inject audio engine')),
+							{
+								once: true,
+							},
+						)
+						;(document.head ?? document.documentElement).append(channel)
+					})
 		injected.catch((err) => {
 			console.error('[modulate]', err)
 			setAudioStatus('error')

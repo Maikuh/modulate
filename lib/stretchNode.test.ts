@@ -66,6 +66,7 @@ describe('the Signalsmith worklet, offline', () => {
 	// Element at `tempo` feeds the worklet `freq * tempo`; the shift lands on the
 	// transposed pitch whatever the tempo.
 	it.each([
+		[0, 1.1],
 		[5, 1],
 		[-12, 1],
 		[12, 1],

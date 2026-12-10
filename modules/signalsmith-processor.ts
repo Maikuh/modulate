@@ -1,4 +1,4 @@
-import { copyFile } from 'node:fs/promises'
+import { copyFile, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 
@@ -19,6 +19,14 @@ export default defineWxtModule((wxt) => {
 	wxt.hooks.hook('build:done', async (wxt, output) => {
 		await copyFile(src, resolve(wxt.config.outDir, OUT))
 		output.publicAssets.push({ type: 'asset', fileName: OUT })
+		if (wxt.config.browser === 'safari') {
+			const fileName = 'safari-worklet-url.js'
+			await writeFile(
+				resolve(wxt.config.outDir, fileName),
+				`export default new URL('./${OUT}', import.meta.url).href\n`,
+			)
+			output.publicAssets.push({ type: 'asset', fileName })
+		}
 	})
 
 	// Register the copied file in WXT's `PublicPath` union so it type-checks with

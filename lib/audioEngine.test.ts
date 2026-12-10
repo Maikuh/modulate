@@ -180,8 +180,34 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+	vi.unstubAllEnvs()
 	vi.unstubAllGlobals()
 	document.body.innerHTML = ''
+})
+
+it('uses the worklet for speed alone on Safari and preserves native fallback', async () => {
+	vi.stubEnv('BROWSER', 'safari')
+	const engine = await freshEngine()
+	const el = makeVideo()
+	await engine.ensureGraph(el, PROCESSOR_URL)
+
+	engine.apply({ semitones: 0, tempo: 1.1 })
+	expect(currentSource().outputs.has(currentWorklet().input)).toBe(true)
+	expect(currentWorklet().set).toHaveBeenLastCalledWith(0, 1.1)
+	expect(el.preservesPitch).toBe(false)
+	expect(el.playbackRate).toBe(1.1)
+
+	engine.apply({ semitones: 0, tempo: 1.1 }, { native: true })
+	expect(currentSource().outputs.has(currentCtx().destination)).toBe(true)
+	expect(el.preservesPitch).toBe(true)
+	expect(el.playbackRate).toBe(1.1)
+
+	engine.apply({ semitones: 0, tempo: 1.1 })
+	expect(currentSource().outputs.has(currentWorklet().input)).toBe(true)
+	engine.apply({ semitones: 0, tempo: 1 })
+	expect(currentSource().outputs.has(currentCtx().destination)).toBe(true)
+	expect(el.preservesPitch).toBe(true)
+	expect(el.playbackRate).toBe(1)
 })
 
 describe('AudioEngine — routing', () => {

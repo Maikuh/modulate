@@ -78,6 +78,8 @@ export interface BadgeMessage {
 
 /** CustomEvent (on the injected `<script>`) carrying an `ApplyMessage` JSON string. */
 export const APPLY_EVENT = 'modulate:apply'
+/** Safari's declarative page script cancels this event to accept the channel. */
+export const CONNECT_EVENT = 'modulate:connect'
 /** CustomEvent (on the injected `<script>`) carrying a `StatusMessage` JSON string. */
 export const STATUS_EVENT = 'modulate:status'
 /** CustomEvent (on the injected `<script>`) carrying a `PlayingMessage` JSON string. */
@@ -90,8 +92,8 @@ export const PLAYING_EVENT = 'modulate:playing'
  * without `cloneInto` and in Chrome's isolated worlds.
  * Carries the effective pitch/tempo, already resolved against the toggles.
  *
- * The worklet's URL is not part of it: the page script resolves that beside its
- * own `<script src>`, so no message can point `audioWorklet.addModule` anywhere.
+ * The worklet's URL is not part of it: the page script resolves it beside itself,
+ * using a sibling module in Safari's declarative main-world script.
  * The content script still sends `processorUrl` on the wire, for page scripts
  * from 1.4 and earlier, which require it and keep running after a Firefox update
  * hands their page to the new content script; this parser ignores it.

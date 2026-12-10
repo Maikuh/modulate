@@ -1,12 +1,18 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 
-import { APPLY_EVENT, PLAYING_EVENT, STATUS_EVENT, type ApplyMessage } from '@/lib/messaging'
+import {
+	APPLY_EVENT,
+	CONNECT_EVENT,
+	PLAYING_EVENT,
+	STATUS_EVENT,
+	type ApplyMessage,
+} from '@/lib/messaging'
 
 // The real engine needs an AudioContext, which happy-dom does not implement. These
 // tests are about the MAIN-world script's own logic — what it decides to call, and
 // when — so the engine is a spy surface.
-vi.mock('@/lib/audioEngine', () => ({
-	AudioBlockedError: class AudioBlockedError extends Error {},
+vi.mock('@/lib/audioEngine', async (importOriginal) => ({
+	...(await importOriginal<typeof import('@/lib/audioEngine')>()),
 	audioEngine: {
 		hasGraph: false,
 		hasElement: false,
@@ -187,6 +193,25 @@ describe('injected script — payload validation', () => {
 		await post(message({ semitones: 3, tempo: Number.NaN }))
 		expect(engine.ensureGraph).not.toHaveBeenCalled()
 	})
+})
+
+it('accepts a detached channel from the declarative Safari script', async () => {
+	const video = mountVideo()
+	vi.stubEnv('BROWSER', 'safari')
+	try {
+		start(document.createElement('script'))
+	} finally {
+		vi.unstubAllEnvs()
+	}
+	document.body.append(channel)
+	expect(channel.dispatchEvent(new Event(CONNECT_EVENT, { bubbles: true, cancelable: true }))).toBe(
+		false,
+	)
+	channel.remove()
+	await post(message({ tempo: 1.25 }))
+	expect(engine.attach).toHaveBeenCalledWith(video)
+	expect(engine.apply).toHaveBeenCalledWith({ semitones: 0, tempo: 1.25 })
+	expect(engine.ensureGraph).not.toHaveBeenCalled()
 })
 
 describe('injected script — lazy capture', () => {
@@ -557,12 +582,12 @@ describe('injected script — autoplay gate', () => {
 		start()
 
 		await post(message({ semitones: 4, tempo: 1.25 }))
-		expect(engine.apply).toHaveBeenLastCalledWith({ semitones: 0, tempo: 1.25 })
+		expect(engine.apply).toHaveBeenLastCalledWith({ semitones: 0, tempo: 1.25 }, { native: true })
 
 		// Still refused, and not asked again — but a tempo nudge still lands.
 		await post(message({ semitones: 4, tempo: 1.5 }))
 		expect(engine.ensureGraph).toHaveBeenCalledOnce()
-		expect(engine.apply).toHaveBeenLastCalledWith({ semitones: 0, tempo: 1.5 })
+		expect(engine.apply).toHaveBeenLastCalledWith({ semitones: 0, tempo: 1.5 }, { native: true })
 	})
 
 	it('needs no gesture for tempo alone', async () => {
@@ -604,7 +629,10 @@ describe('injected script — latest settings win', () => {
 		await post(message({ semitones: 6 }))
 		audioAllowed(true)
 		engine.apply.mockClear()
+		engine.ensureGraph.mockClear()
 		window.dispatchEvent(new Event('keydown'))
+		// WebKit needs the context to start while the gesture is still on the stack.
+		expect(engine.ensureGraph).toHaveBeenCalledOnce()
 		await tick()
 
 		expect(engine.apply).toHaveBeenCalledOnce()

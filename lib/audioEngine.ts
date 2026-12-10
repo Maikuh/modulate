@@ -31,13 +31,12 @@ import { createStretchNode, type StretchNode } from '@/lib/stretchNode'
  *
  * Tempo is always the **element's** `playbackRate`, in one of two modes:
  *
- *  - Tempo alone (no transpose) is the browser's own job: `preservesPitch = true`
- *    holds pitch natively (Firefox runs SoundTouch internally, Chrome WSOLA). No
- *    graph, no capture, no click in the page needed — and nothing of ours to fail.
- *  - With a transpose, the worklet is in the path anyway, so the element resamples
- *    raw (`preservesPitch = false`, pitch drops like a record) and the worklet's
- *    shift undoes that in the same pass as the transpose (`stretchSemitones`).
- *    One stretch, not two.
+ *  - Chrome and Firefox preserve pitch natively for speed-only changes. Native
+ *    playback is also the fallback while the worklet is unavailable.
+ *  - Safari uses the worklet for speed-only changes to avoid artifacts in its
+ *    native time-stretch. When processing speed, the element resamples raw
+ *    (`preservesPitch = false`) and the worklet compensates for that resampling
+ *    in the same pass as any transpose (`stretchSemitones`).
  *
  * One context and one worklet serve the page for its whole lifetime. YouTube keeps
  * one `<video>` across SPA navigations, but swaps it now and then (ads, the
@@ -55,6 +54,10 @@ import { createStretchNode, type StretchNode } from '@/lib/stretchNode'
  * delays the "click the page" notice by this much.
  */
 const START_TIMEOUT_MS = 1000
+
+export function needsWorklet(semitones: number, tempo: number): boolean {
+	return semitones !== 0 || (import.meta.env.BROWSER === 'safari' && tempo !== 1)
+}
 
 /**
  * The browser won't let an AudioContext run in this page yet (autoplay policy).
@@ -96,6 +99,7 @@ class AudioEngine {
 	 * graph stays bypassed until an element swap builds a fresh worklet.
 	 */
 	private failed = false
+	private nativeFallback = false
 	private semitones = 0
 	private tempo = 1
 	/**
@@ -109,15 +113,12 @@ class AudioEngine {
 	private stateListener: (() => void) | null = null
 
 	/**
-	 * The graph is bypassed (source wired straight to speakers) whenever there is
-	 * no transpose: tempo alone is the browser's native time-stretch, so the worklet
-	 * has nothing to do. Bypassing matters because `createMediaElementSource` is
-	 * one-shot, so without it every video runs through continuous phase-vocoder
-	 * processing even when untouched — needless CPU. A crashed worklet is bypassed too, since
-	 * routing through it is silence; tempo still works there, natively.
+	 * Wire the source straight to the speakers when settings don't need the
+	 * worklet or the worklet is unavailable. Captured elements can still play at
+	 * the requested tempo using native pitch preservation in that state.
 	 */
 	private get bypassed(): boolean {
-		return this.failed || this.semitones === 0
+		return this.failed || this.nativeFallback || !needsWorklet(this.semitones, this.tempo)
 	}
 
 	/**
@@ -427,8 +428,9 @@ class AudioEngine {
 	 * compensated by the worklet). Setting both in one call re-routes at most once,
 	 * and each re-route is an audible seam.
 	 */
-	apply(setting: Partial<ResolvedSetting>): void {
+	apply(setting: Partial<ResolvedSetting>, { native = false }: { native?: boolean } = {}): void {
 		const was = this.bypassed
+		this.nativeFallback = native
 		if (setting.semitones !== undefined) this.semitones = setting.semitones
 		if (setting.tempo !== undefined) this.tempo = setting.tempo
 		if (this.node && was !== this.bypassed) this.route()

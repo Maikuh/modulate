@@ -9,6 +9,8 @@
 }
 
 :root {
+	color-scheme: light dark;
+
 	/* Brand — warm orange */
 	--accent: #ff6a1a;
 	--accent-strong: #ff8338;

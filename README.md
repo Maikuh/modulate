@@ -7,8 +7,8 @@ and tempo.
 
 Built with [WXT](https://wxt.dev) + [Preact](https://preactjs.com), using
 [Signalsmith Stretch](https://signalsmith-audio.co.uk/code/stretch/) (a WASM phase-vocoder
-pitch shifter, in an AudioWorklet) for the audio processing. Tempo on its own uses the
-browser's native pitch-preserving playback rate.
+pitch shifter, in an AudioWorklet) for audio processing. Chrome and Firefox use their
+native pitch-preserving playback for speed-only adjustments.
 
 <!-- <a href="https://www.buymeacoffee.com/maikuh" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-orange.png" alt="Buy Me a Coffee" style="height: 48px !important;width: 198px !important;" ></a> -->
 
@@ -22,6 +22,8 @@ browser's native pitch-preserving playback rate.
 
 - **Pitch transpose** — shift audio ±12 semitones without changing speed.
 - **Tempo / speed** — 0.5×–2× playback with pitch held constant (no chipmunk effect).
+- **Improved speed controls on Safari** — Signalsmith Stretch preserves pitch even for
+  speed-only changes to reduce the warble heard with Safari's built-in time-stretch.
 - **Per-video state** — each YouTube video keeps its own settings, keyed by video ID —
   watch pages, Shorts, live streams, and videos playing in the miniplayer.
 - **Global + per-video toggles** — a master switch plus an on/off per video.

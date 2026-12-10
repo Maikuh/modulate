@@ -1,6 +1,7 @@
-import { AudioBlockedError, audioEngine } from '@/lib/audioEngine'
+import { AudioBlockedError, audioEngine, needsWorklet } from '@/lib/audioEngine'
 import {
 	APPLY_EVENT,
+	CONNECT_EVENT,
 	PLAYING_EVENT,
 	STATUS_EVENT,
 	parseApplyMessage,
@@ -12,16 +13,16 @@ import {
 import { NO_OP, isNoOp } from '@/lib/settings'
 
 /**
- * Runs in the page's MAIN world (injected by the content script). Owns the Web
+ * Runs in the page's MAIN world. Owns the Web
  * Audio graph, which cannot live in the content-script sandbox: Firefox throws
  * `DataCloneError` when an `AudioWorkletNode` serializes a sandbox-created
  * `processorOptions` object into the page-realm worklet.
  *
  * The content script can't reach the page realm directly either, so it forwards
- * the resolved settings here — pitch, tempo and the worklet URL (which only the content script can resolve, having the extension
- * APIs) — as `APPLY_EVENT`s on the `<script>` element that loaded this file, and
- * hears back via `STATUS_EVENT`s on the same element. The payload is a JSON
- * string: primitives cross the content/page membrane without `cloneInto`.
+ * the resolved pitch and tempo here as `APPLY_EVENT`s on the channel element
+ * and hears back via `STATUS_EVENT`s on the same element.
+ * The payload is a JSON string: primitives cross the content/page membrane
+ * without `cloneInto`.
  */
 /**
  * Page-realm slot for the instance that owns the audio graph: a function that
@@ -32,30 +33,42 @@ export const INSTANCE_KEY = Symbol.for('modulate.injected')
 type Adopt = (channel: EventTarget) => void
 
 export default defineUnlistedScript(() => {
-	// The <script> element that loaded us is the channel to our content script. Only
-	// readable now, while this file is executing synchronously.
-	const channel = document.currentScript
-	if (!channel) {
-		console.error('[modulate] loaded without a <script> element; cannot reach the extension')
+	if (import.meta.env.BROWSER === 'safari') {
+		// Safari runs this file at document_start via the manifest. The isolated
+		// script offers a temporary DOM channel once its own listeners are ready.
+		document.addEventListener(
+			CONNECT_EVENT,
+			(event) => {
+				if (event.defaultPrevented || !(event.target instanceof HTMLScriptElement)) return
+				start(event.target)
+				event.preventDefault()
+			},
+			true,
+		)
 		return
 	}
 
+	// On Chrome and Firefox, the <script> that loaded us is the channel.
+	const channel = document.currentScript
+	if (!(channel instanceof HTMLScriptElement)) {
+		console.error('[modulate] loaded without a <script> element; cannot reach the extension')
+		return
+	}
+	const scriptUrl = channel.src
+	if (!/^(chrome|moz)-extension:\/\//.test(scriptUrl)) {
+		console.error('[modulate] not loaded from the extension; cannot find the audio worklet')
+		return
+	}
+	start(channel, new URL('signalsmith-processor.js', scriptUrl).href)
+})
+
+function start(channel: HTMLScriptElement, processorUrl?: string): void {
 	// Firefox re-runs content scripts in open tabs when the extension updates, and
 	// the new content script injects this file again. The first instance owns the
 	// captured <video> — a second could never capture it, and would open and close a
 	// context on every trigger trying — so later copies hand their channel to it and
 	// stand down (the old content script stood its engine down on invalidation, and
 	// the new one's messages then reach the engine that owns the element).
-	// The worklet ships beside this file. Resolved from our own <script src> rather
-	// than taken from a message: anything in the MAIN world can post on the channel,
-	// and this URL goes straight to `audioWorklet.addModule`.
-	const scriptUrl = (channel as HTMLScriptElement).src
-	if (!/^(chrome|moz)-extension:\/\//.test(scriptUrl)) {
-		console.error('[modulate] not loaded from the extension; cannot find the audio worklet')
-		return
-	}
-	const processorUrl = new URL('signalsmith-processor.js', scriptUrl).href
-
 	const page = window as Window & { [INSTANCE_KEY]?: Adopt }
 	const running = page[INSTANCE_KEY]
 	if (typeof running === 'function') {
@@ -84,9 +97,6 @@ export default defineUnlistedScript(() => {
 
 	/** Resolve once a <video> exists, or null after a timeout. */
 	function waitForVideo(timeoutMs = 10_000): Promise<HTMLVideoElement | null> {
-		const existing = findVideo()
-		if (existing) return Promise.resolve(existing)
-
 		return new Promise((resolve) => {
 			// Cleared on the observer path: this watches the whole document with
 			// `subtree: true` on one of the most mutation-heavy pages on the web, and
@@ -259,14 +269,10 @@ export default defineUnlistedScript(() => {
 		window.addEventListener('keydown', retry, { capture: true })
 	}
 
-	/**
-	 * While the transpose waits for a gesture, play the tempo natively: it needs no
-	 * audio context, so there is no reason to hold it back too.
-	 */
-	function waitNatively(el: HTMLVideoElement, msg: ApplyMessage): AudioStatus {
+	/** Keep the requested speed audible when processing is unavailable. */
+	function playNatively(el: HTMLVideoElement, tempo: number): void {
 		audioEngine.attach(el)
-		audioEngine.apply({ semitones: 0, tempo: msg.tempo })
-		return 'waiting-for-gesture'
+		audioEngine.apply({ semitones: 0, tempo }, { native: true })
 	}
 
 	/**
@@ -277,7 +283,7 @@ export default defineUnlistedScript(() => {
 	 */
 	async function apply(msg: ApplyMessage): Promise<AudioStatus | null> {
 		if (isNoOp(msg)) {
-			// Lazy capture: leave the <video> untouched until a transpose is asked for.
+			// Lazy capture: leave the <video> untouched until processing is needed.
 			// `createMediaElementSource` is irreversible and reroutes ALL audio through
 			// Web Audio — capturing for a no-op needlessly exposes normal playback to any
 			// graph/worklet fault.
@@ -291,11 +297,11 @@ export default defineUnlistedScript(() => {
 			return 'applied'
 		}
 
-		// Only a transpose needs the graph; tempo alone is the element's native
-		// time-stretch, which needs neither a capture nor a gesture.
-		const needsGraph = msg.semitones !== 0
+		const needsGraph = needsWorklet(msg.semitones, msg.tempo)
 
-		const el = await waitForVideo()
+		// With a mounted player, start the context on the gesture handler's stack.
+		// WebKit can still refuse autoplay if we yield before asking it to start.
+		const el = findVideo() ?? (await waitForVideo())
 		if (dirty) return null
 		if (!el) {
 			// Ten seconds with no <video>. The media-event replay can't fire (no element
@@ -315,9 +321,20 @@ export default defineUnlistedScript(() => {
 		}
 		// The autoplay policy already refused this page; don't ask again until the
 		// page sees a gesture. Once a graph exists, re-applies never ask at all.
-		if (needsGraph && !audioEngine.hasGraph && blocked) return waitNatively(el, msg)
+		if (needsGraph && !audioEngine.hasGraph && blocked) {
+			playNatively(el, msg.tempo)
+			return 'waiting-for-gesture'
+		}
 		if (needsGraph) {
 			try {
+				if (!processorUrl) {
+					// Safari's declared script has no currentScript. The relative import
+					// resolves beside this file, and its module knows its own URL.
+					const path = './safari-worklet-url.js'
+					const { default: url }: { default: string } = await import(/* @vite-ignore */ path)
+					processorUrl = url
+					if (dirty) return null
+				}
 				await audioEngine.ensureGraph(el, processorUrl)
 			} catch (err) {
 				// The first build asks the browser whether audio may start, and captures
@@ -328,10 +345,15 @@ export default defineUnlistedScript(() => {
 				// permission. When the answer is no, wait for a pointerdown/keydown in the
 				// page itself: popup clicks and shortcuts happen in another browsing
 				// context and grant this document nothing.
-				if (!(err instanceof AudioBlockedError)) throw err
+				if (!(err instanceof AudioBlockedError)) {
+					if (!dirty && msg.semitones === 0) playNatively(el, msg.tempo)
+					throw err
+				}
 				blocked = true
 				hookGesture()
-				return dirty ? null : waitNatively(el, msg)
+				if (dirty) return null
+				playNatively(el, msg.tempo)
+				return 'waiting-for-gesture'
 			}
 			if (dirty) return null
 		} else {
@@ -434,4 +456,4 @@ export default defineUnlistedScript(() => {
 	window.addEventListener('pagehide', (event) => {
 		if (!event.persisted) void audioEngine.dispose()
 	})
-})
+}
