@@ -397,6 +397,23 @@ describe('AudioEngine — graph lifecycle', () => {
 		expect(currentSource().outputs.has(currentWorklet().input)).toBe(true)
 	})
 
+	// Tempo alone binds another element without touching the graph.
+	it('takes the rate back when returning to the captured element', async () => {
+		const engine = await freshEngine()
+		const watch = makeVideo()
+		const short = makeVideo()
+		await engine.ensureGraph(watch, PROCESSOR_URL)
+		engine.attach(short)
+		engine.apply({ semitones: 0, tempo: 1.5 })
+
+		await engine.ensureGraph(watch, PROCESSOR_URL)
+		engine.apply({ semitones: 2, tempo: 1.25 })
+
+		expect(watch.playbackRate).toBe(1.25)
+		expect(short.playbackRate).toBe(1)
+		expect(short.preservesPitch).toBe(true)
+	})
+
 	// YouTube can swap an element out and later back in.
 	it('switches back to an element captured earlier without capturing it again', async () => {
 		const engine = await freshEngine()

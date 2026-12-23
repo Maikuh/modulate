@@ -137,7 +137,11 @@ class AudioEngine {
 	 * safe to await repeatedly, including concurrently for different elements.
 	 */
 	async ensureGraph(el: HTMLMediaElement, processorUrl: string): Promise<void> {
-		if (this.graphElement === el && this.node) return
+		if (this.graphElement === el && this.node) {
+			// Another element may have been bound since, for a native tempo change.
+			this.attach(el)
+			return
+		}
 
 		if (this.building) {
 			// Join an in-flight build only when it is capturing the same element.
