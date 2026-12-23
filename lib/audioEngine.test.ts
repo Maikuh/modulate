@@ -674,7 +674,21 @@ describe('AudioEngine — graph lifecycle', () => {
 	})
 })
 
-describe('AudioEngine — context state', () => {
+describe('AudioEngine — state changes', () => {
+	it('announces a worklet crash', async () => {
+		vi.spyOn(console, 'error').mockImplementation(() => {})
+		const engine = await freshEngine()
+		const changes = vi.fn()
+		engine.onStateChange(changes)
+		await engine.ensureGraph(makeVideo(), PROCESSOR_URL)
+		expect(engine.crashed).toBe(false)
+
+		currentWorklet().input.dispatchEvent(new Event('processorerror'))
+
+		expect(engine.crashed).toBe(true)
+		expect(changes).toHaveBeenCalledOnce()
+	})
+
 	// A captured element is silent while its context is suspended.
 	it('reports the context stopping and starting after the build', async () => {
 		const engine = await freshEngine()

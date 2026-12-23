@@ -93,7 +93,7 @@ class AudioEngine {
 	 * that case fails with a message that says so, instead of a generic
 	 * `InvalidStateError`.
 	 */
-	private captured = new WeakSet<HTMLMediaElement>()
+	private everCaptured = new WeakSet<HTMLMediaElement>()
 	/**
 	 * The worklet raised `processorerror`: it outputs silence from then on, so the
 	 * graph stays bypassed until an element swap builds a fresh worklet.
@@ -109,7 +109,7 @@ class AudioEngine {
 	 * silently undo the speed the viewer picked in the player.
 	 */
 	private drivingRate = false
-	/** Called when the running context's state changes (see `onStateChange`). */
+	/** Called when playback may have changed on its own (see `onStateChange`). */
 	private stateListener: (() => void) | null = null
 
 	/**
@@ -163,7 +163,7 @@ class AudioEngine {
 
 	private async build(el: HTMLMediaElement, processorUrl: string): Promise<void> {
 		let source = this.sources.get(el)
-		if (!source && this.captured.has(el)) {
+		if (!source && this.everCaptured.has(el)) {
 			throw new Error(
 				'this <video> was captured by an earlier audio graph and cannot be captured again; reload the page',
 			)
@@ -193,7 +193,7 @@ class AudioEngine {
 				if (!this.source) await this.close()
 				throw err
 			}
-			this.captured.add(el)
+			this.everCaptured.add(el)
 			this.sources.set(el, source)
 		}
 
@@ -275,6 +275,7 @@ class AudioEngine {
 			console.error('[modulate] audio worklet crashed; bypassing it', event)
 			this.failed = true
 			this.route()
+			this.stateListener?.()
 		})
 	}
 
@@ -392,9 +393,10 @@ class AudioEngine {
 	}
 
 	/**
-	 * Be told when the context stops or starts running after the build: a browser
-	 * can suspend it (some audio-session interruptions), and a captured element is
-	 * silent while it is. Not called for the close on unload.
+	 * Be told when the context stops or starts running after the build, or the
+	 * worklet crashes: a browser can suspend a context (some audio-session
+	 * interruptions), and a captured element is silent while it is. Not called for
+	 * the close on unload.
 	 */
 	onStateChange(listener: () => void): void {
 		this.stateListener = listener
@@ -411,11 +413,16 @@ class AudioEngine {
 	}
 
 	/**
-	 * Whether `el`'s audio flows through our context — then it is only audible while
-	 * the context runs, whatever the routing.
+	 * Whether the bound element's audio flows through our context — then it is only
+	 * audible while the context runs, whatever the routing.
 	 */
-	captures(el: HTMLMediaElement): boolean {
-		return this.ctx !== null && this.sources.has(el)
+	get captured(): boolean {
+		return this.element !== null && this.sources.has(this.element)
+	}
+
+	/** Whether the worklet crashed, leaving the graph bypassed (see `failed`). */
+	get crashed(): boolean {
+		return this.failed
 	}
 
 	/**

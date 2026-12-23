@@ -276,6 +276,21 @@ function start(channel: HTMLScriptElement, processorUrl?: string): void {
 	}
 
 	/**
+	 * Resolve to `status` once the bound element can be heard. A captured element
+	 * is silent while its context is suspended, bypassed or not. The build only
+	 * captures into a running context, but a browser can still suspend one later
+	 * (e.g. on some audio-session interruptions).
+	 */
+	async function ensureAudible(status: AudioStatus): Promise<AudioStatus> {
+		if (!audioEngine.captured) return status
+		await audioEngine.resume()
+		if (audioEngine.running) return status
+		console.warn('[modulate] audio context did not resume; click the page to start audio')
+		hookGesture()
+		return 'waiting-for-gesture'
+	}
+
+	/**
 	 * Converge the engine onto `msg`. Only ever called by `drain`, one at a time.
 	 * After each await it bails if `lastMsg` moved meanwhile (`dirty`): the worker
 	 * loops straight on to the newer message, so a stale one is never applied.
@@ -294,7 +309,7 @@ function start(channel: HTMLScriptElement, processorUrl?: string): void {
 			// would send `ensureGraph` down its element-swap path, irreversibly capturing
 			// the wrong <video> and moving the worklet off the player.
 			audioEngine.apply(NO_OP)
-			return 'applied'
+			return ensureAudible('applied')
 		}
 
 		const needsGraph = needsWorklet(msg.semitones, msg.tempo)
@@ -317,7 +332,7 @@ function start(channel: HTMLScriptElement, processorUrl?: string): void {
 		if (adShowing(el)) {
 			audioEngine.attach(el)
 			audioEngine.apply(NO_OP)
-			return 'ad'
+			return ensureAudible('ad')
 		}
 		// The autoplay policy already refused this page; don't ask again until the
 		// page sees a gesture. Once a graph exists, re-applies never ask at all.
@@ -346,7 +361,7 @@ function start(channel: HTMLScriptElement, processorUrl?: string): void {
 				// page itself: popup clicks and shortcuts happen in another browsing
 				// context and grant this document nothing.
 				if (!(err instanceof AudioBlockedError)) {
-					if (!dirty && msg.semitones === 0) playNatively(el, msg.tempo)
+					if (!dirty) playNatively(el, msg.tempo)
 					throw err
 				}
 				blocked = true
@@ -360,17 +375,7 @@ function start(channel: HTMLScriptElement, processorUrl?: string): void {
 			audioEngine.attach(el)
 		}
 		audioEngine.apply({ semitones: msg.semitones, tempo: msg.tempo })
-		// A captured element is audible only while its context runs, bypassed or not.
-		// The build only captures into a running context, but a browser can still
-		// suspend one later (e.g. on some audio-session interruptions).
-		if (!audioEngine.captures(el)) return 'applied'
-		await audioEngine.resume()
-		if (!audioEngine.running) {
-			console.warn('[modulate] audio context did not resume; click the page to start audio')
-			hookGesture()
-			return 'waiting-for-gesture'
-		}
-		return 'applied'
+		return ensureAudible(needsGraph && audioEngine.crashed ? 'error' : 'applied')
 	}
 
 	/** YouTube's player element, with the part of its API we read. */
@@ -420,10 +425,9 @@ function start(channel: HTMLScriptElement, processorUrl?: string): void {
 		)
 	}
 
-	// The browser can suspend the context after the build (some audio-session
-	// interruptions), which silences a captured element whatever the routing. Re-run
-	// the latest apply: it reports the wait (and arms the gesture retry), or that
-	// audio is back.
+	// The browser can suspend the context after the build, and the worklet can crash.
+	// Re-run the latest apply: it reports what became of the settings, and arms the
+	// gesture retry when audio needs one.
 	audioEngine.onStateChange(() => {
 		if (lastMsg) schedule()
 	})

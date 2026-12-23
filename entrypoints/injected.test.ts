@@ -18,7 +18,8 @@ vi.mock('@/lib/audioEngine', async (importOriginal) => ({
 		hasElement: false,
 		running: true,
 		attach: vi.fn(),
-		captures: vi.fn(),
+		captured: false,
+		crashed: false,
 		ensureGraph: vi.fn().mockResolvedValue(undefined),
 		apply: vi.fn(),
 		resume: vi.fn().mockResolvedValue(undefined),
@@ -43,6 +44,7 @@ function audioAllowed(allowed: boolean): void {
 		if (!allowed) throw new AudioBlockedError()
 		engine.hasGraph = true
 		engine.hasElement = true
+		engine.captured = true
 	})
 }
 const SCRIPT_URL = 'chrome-extension://abc123/injected.js'
@@ -139,11 +141,12 @@ beforeEach(() => {
 	vi.clearAllMocks()
 	engine.hasGraph = false
 	engine.hasElement = false
+	engine.captured = false
+	engine.crashed = false
 	engine.running = true
 	engine.attach.mockImplementation(() => {
 		engine.hasElement = true
 	})
-	engine.captures.mockImplementation(() => engine.hasGraph)
 	// Like the real engine, a completed build means a graph exists. A hand-set flag
 	// alone lets the tests describe states the script can never actually reach.
 	audioAllowed(true)
