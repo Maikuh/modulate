@@ -292,7 +292,8 @@ export default defineContentScript({
 					await serialize(() => globalEnabled.setValue(msg.enabled))
 					break
 				case 'RESET':
-					await serialize(write({ ...DEFAULT_VIDEO_SETTING }))
+					// The values only: a video switched off stays off.
+					await serialize(write({ ...NO_OP }))
 					break
 				case 'GET_STATE':
 					break

@@ -354,6 +354,14 @@ describe('content script', () => {
 			cs.stop()
 		})
 
+		it('RESET leaves a video switched off as it is', async () => {
+			await setVideoSetting('vid1', { enabled: false, semitones: 7 })
+			const cs = await startContentScript()
+			expect(await send({ type: 'RESET' })).toMatchObject({ enabled: false, semitones: 0 })
+			expect(await getRawVideoSetting('vid1')).toMatchObject({ enabled: false })
+			cs.stop()
+		})
+
 		it('SET_GLOBAL_ENABLED writes the master switch and resolves to the no-op', async () => {
 			await setVideoSetting('vid1', { semitones: 6 })
 			const cs = await startContentScript()
