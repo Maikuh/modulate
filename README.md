@@ -1,45 +1,46 @@
-# Modulate
+# <img src="assets/icon.svg" alt="" width="36" height="36" align="top"> Modulate
 
-A browser extension that **transposes YouTube video audio by semitones (±12)** and
-**time-stretches playback speed (0.5×–2×) while holding pitch constant** — independently,
-per video. Settings persist per YouTube video ID, so each video remembers its own pitch
-and tempo.
+[![Firefox Add-ons version](https://img.shields.io/amo/v/modulate?label=firefox%20add-on&color=ff6a1a)](https://addons.mozilla.org/en-US/firefox/addon/modulate/)
+[![Check workflow status](https://github.com/Maikuh/modulate/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/Maikuh/modulate/actions/workflows/check.yml)
+[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 
-Built with [WXT](https://wxt.dev) + [Preact](https://preactjs.com), using
-[Signalsmith Stretch](https://signalsmith-audio.co.uk/code/stretch/) (a WASM phase-vocoder
-pitch shifter, in an AudioWorklet) for audio processing. Chrome and Firefox use their
-native pitch-preserving playback for speed-only adjustments.
-
-<!-- <a href="https://www.buymeacoffee.com/maikuh" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-orange.png" alt="Buy Me a Coffee" style="height: 48px !important;width: 198px !important;" ></a> -->
+Modulate is a browser extension that changes the pitch and speed of YouTube videos. You can
+transpose a song into a key that suits you, or slow down a solo without lowering its pitch.
+It remembers the settings for each video.
 
 ## Install
 
-- **Firefox** — [Modulate on Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/modulate/)
-- **Chrome** — Soon…
-- **Safari** — Requires active Apple Developer Account (100$), not gonna be anytime soon, but donations welcome (soon)
+- Firefox: [Modulate on Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/modulate/)
+- Chrome: coming soon
+- Safari: not any time soon, since publishing needs a paid Apple Developer account. If you'd
+  like to help cover it, you can sponsor me on [GitHub](https://github.com/sponsors/Maikuh)
+  or [Ko-fi](https://ko-fi.com/maikuh). You can also [build it yourself](#build).
 
 ## Features
 
-- **Pitch transpose** — shift audio ±12 semitones without changing speed.
-- **Tempo / speed** — 0.5×–2× playback with pitch held constant (no chipmunk effect).
-- **Improved speed controls on Safari** — Signalsmith Stretch preserves pitch even for
-  speed-only changes to reduce the warble heard with Safari's built-in time-stretch.
-- **Per-video state** — each YouTube video keeps its own settings, keyed by video ID —
-  watch pages, Shorts, live streams, videos playing in the miniplayer, and YouTube Music.
-- **Global + per-video toggles** — a master switch plus an on/off per video.
-- **Keyboard shortcuts** — nudge pitch/tempo without opening the popup:
-  - `Alt+Shift+Up` / `Alt+Shift+Down` — pitch up / down a semitone
-  - `Alt+Shift+Right` / `Alt+Shift+Left` — tempo up / down
-  - on macOS, `Control+Shift` instead of `Alt+Shift`
-  - rebind them at `chrome://extensions/shortcuts` (Firefox: _Manage Extension Shortcuts_
-    in `about:addons`)
-- **Toolbar badge** — shows when an effect is active on the current tab, and when it is
-  waiting for a click in the page or has failed.
-- **Saved-video management** — review, remove, or clear stored per-video settings.
+- Transpose up or down by as much as 12 semitones without changing the speed.
+- Play at 0.5× to 2× speed without changing the pitch.
+- Settings are saved per video and come back when you reopen it. This covers regular videos,
+  Shorts, live streams, the miniplayer and YouTube Music.
+- Turn it off for a single video, or everywhere at once.
+- Search, switch off or delete saved videos from the options page.
+- The toolbar badge shows the current pitch change, or `♪` if only the speed is changed. It
+  also tells you when the audio is waiting for a click on the page or something failed.
 
-## Install (development)
+### Keyboard shortcuts
 
-Package manager is **[bun](https://bun.sh)**.
+| Action               | Windows / Linux   | macOS                 |
+| -------------------- | ----------------- | --------------------- |
+| Pitch up / down      | `Alt+Shift+↑ / ↓` | `Control+Shift+↑ / ↓` |
+| Speed up / slow down | `Alt+Shift+→ / ←` | `Control+Shift+→ / ←` |
+
+You can change them at `chrome://extensions/shortcuts` in Chrome, or under _Manage Extension
+Shortcuts_ in `about:addons` in Firefox.
+
+## Development
+
+Modulate is built with [WXT](https://wxt.dev) and [Preact](https://preactjs.com). You need
+[bun](https://bun.sh) to work on it.
 
 ```sh
 bun install
@@ -60,7 +61,7 @@ bun run zip            # packaged .zip for store upload (Chrome)
 bun run zip:firefox    # packaged .zip for store upload (Firefox)
 ```
 
-## Develop
+## Checks and tests
 
 ```sh
 bun run compile       # tsc --noEmit type check
@@ -72,31 +73,28 @@ bun run test          # vitest (happy-dom)
 bun run test:watch    # vitest watch mode
 ```
 
-Tests cover the `lib/` logic, the popup and options pages (Testing Library), each
-entrypoint script on its own, and the audio engine against a fake Web Audio graph. They
-do **not** run a real audio graph or the real cross-realm message flow — verify those by
-loading the unpacked build and exercising the popup and options page on a real YouTube
-watch page.
+The tests don't run a real audio graph or pass messages between the real extension scripts.
+After changing either, load the unpacked build and try the popup and options page on a
+YouTube video.
 
 ## Release
 
-Releases are automated by the [`Release` workflow](.github/workflows/release.yml) —
-pushing a `v*` tag runs the type check, lint, format check and tests, then zips, submits
-via [`wxt submit`](https://wxt.dev/guide/essentials/publishing.html), and cuts a GitHub
-Release with auto-generated notes and the ZIPs attached. Only Firefox Add-ons is wired up
-for now; the Chrome Web Store steps are commented out in the workflow until the listing
-exists.
+Pushing a `v*` tag starts the [`Release` workflow](.github/workflows/release.yml). It runs the
+checks, submits the extension with
+[`wxt submit`](https://wxt.dev/guide/essentials/publishing.html) and creates a GitHub Release
+with the ZIPs attached. For now it only submits to Firefox Add-ons. The Chrome Web Store steps
+are commented out until the listing exists.
 
 One-time setup:
 
-1. `bunx wxt submit init` — interactive walkthrough that writes credentials to a local,
+1. Run `bunx wxt submit init`. It asks for your credentials and writes them to a local,
    git-ignored `.env.submit`.
 2. Add the resulting values as repo secrets (Settings → Secrets and variables → Actions):
    `FIREFOX_EXTENSION_ID`, `FIREFOX_JWT_ISSUER`, `FIREFOX_JWT_SECRET` (plus
    `CHROME_EXTENSION_ID`, `CHROME_CLIENT_ID`, `CHROME_CLIENT_SECRET`,
    `CHROME_REFRESH_TOKEN` once Chrome is enabled).
-3. The extension must already exist in each store it submits to — `wxt submit` updates
-   a listing, it can't create the first one.
+3. The extension must already exist in each store it submits to, because `wxt submit` can
+   update a listing but not create one.
 
 To ship a release from a clean `main`:
 
@@ -104,11 +102,11 @@ To ship a release from a clean `main`:
 bun pm version patch  # or minor, major
 ```
 
-It bumps `version` in `package.json` (WXT reads it into the manifest), commits and tags;
-the `postversion` script then pushes the commit and the tag. The workflow refuses a tag
+This bumps `version` in `package.json`, commits, tags and pushes. The workflow rejects a tag
 that doesn't match `package.json`.
 
-Dry-run locally first (uses `.env.submit`) to check auth without uploading:
+To check your credentials without uploading anything, do a dry run first. It reads
+`.env.submit`:
 
 ```sh
 bun run zip && bun run zip:firefox
@@ -120,10 +118,14 @@ bunx wxt submit --dry-run \
 
 ## How it works
 
-The Web Audio graph must run in the page's **MAIN world**, not the content-script
-sandbox (Firefox throws `DataCloneError` when an `AudioWorkletNode` serializes a
-sandbox-created object into the page-realm worklet). So responsibilities split across
-three realms with two message hops:
+Pitch shifting uses [Signalsmith Stretch](https://signalsmith-audio.co.uk/code/stretch/),
+compiled to WASM and running in an AudioWorklet. If you only change the speed, Chrome and
+Firefox use their built-in time-stretching instead. Safari's version warbles, so there
+Signalsmith handles speed too.
+
+The audio graph has to run in the page itself (the `MAIN` world). In Firefox, creating the
+worklet from a content script throws a `DataCloneError`. That's why the code is split up like
+this:
 
 ```
 popup (Preact) --PopupMessage-->  content script  --ApplyMessage (JSON)-->   injected (MAIN world)
@@ -135,25 +137,23 @@ popup (Preact) --PopupMessage-->  content script  --ApplyMessage (JSON)-->   inj
                               background (commands + toolbar badge)
 ```
 
-- **`entrypoints/popup/`** — Preact UI. A thin remote: sends messages to the active
-  tab's content script and renders the returned player state, keeping the engine
-  status live while open. Owns no logic.
-- **`entrypoints/options/`** — Preact UI. Edits storage directly: global switch and
-  saved per-video settings. Content scripts re-apply live via storage watchers.
-- **`entrypoints/content.ts`** — runs on YouTube. Owns storage. Injects `injected.js`
-  into the page, resolves the effective pitch/tempo, forwards them to the main
-  world, and re-applies on SPA navigation.
-- **`entrypoints/injected.ts`** — runs in MAIN world. Owns the Web Audio graph
-  (`lib/audioEngine.ts`); finds the `<video>`, builds the graph for a transpose, applies
-  pitch + tempo, and reports back whether the audio is actually live. Tempo on its own
-  uses the browser's native pitch-preserving `playbackRate` and builds no graph.
-- **`entrypoints/background.ts`** — drives keyboard `commands` and the toolbar badge.
+- `entrypoints/popup/` shows the controls and sends changes to the content script.
+- `entrypoints/options/` edits the global switch and saved videos directly in storage.
+- `entrypoints/content.ts` runs on YouTube. It reads and writes the settings, works out which
+  ones apply to the current video and passes them to the page.
+- `entrypoints/injected.ts` runs in the page. It finds the `<video>`, applies the pitch and
+  speed, and reports back whether that worked.
+- `entrypoints/background.ts` handles the keyboard shortcuts and the toolbar badge.
 
-State lives in `chrome.storage.local`: a master switch (`globalEnabled`) and one
-`{ enabled, semitones, tempo, title?, updatedAt? }` entry per tuned video (`video:<videoId>`).
+Settings are kept in `chrome.storage.local`, with one entry per video you've tuned.
 
-See [`AGENTS.md`](AGENTS.md) for the full architecture and invariants, and
-[`ROADMAP.md`](ROADMAP.md) for planned work.
+[`AGENTS.md`](AGENTS.md) covers the architecture in detail, and [`ROADMAP.md`](ROADMAP.md)
+lists planned work.
+
+## Support
+
+Modulate is free and open source. If you find it useful, you can support it on
+[GitHub Sponsors](https://github.com/sponsors/Maikuh) or [Ko-fi](https://ko-fi.com/maikuh).
 
 ## License
 
