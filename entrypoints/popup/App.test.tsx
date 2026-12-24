@@ -15,17 +15,25 @@ const activeState: PlayerState = {
 	tempo: 1,
 	audio: 'applied',
 	audioSeq: 0,
+	pageId: 1,
 }
 
 /** The status update a content script sends the extension (tab 1 unless given). */
-async function pushStatus(status: BadgeMessage['status'], audioSeq: number, tabId = 1) {
+async function pushStatus(
+	status: BadgeMessage['status'],
+	audioSeq: number,
+	tabId = 1,
+	from: Partial<BadgeMessage> = {},
+) {
 	const msg: BadgeMessage = {
 		type: 'MODULATE_BADGE',
-		onVideo: true,
+		videoId: 'abc',
+		pageId: 1,
 		semitones: 3,
 		tempo: 1,
 		status,
 		audioSeq,
+		...from,
 	}
 	// Listeners take a third `sendResponse`; the popup's never answers, so any will do.
 	await fakeBrowser.runtime.onMessage.trigger(msg, { tab: { id: tabId } } as never, () => {})
@@ -263,6 +271,24 @@ describe('popup App', () => {
 
 			await pushStatus('error', 1, 2)
 
+			expect(view.queryByRole('status')).not.toBeInTheDocument()
+		})
+
+		it.each([
+			['the tab moves on to another video', { videoId: 'next', audioSeq: 6 }],
+			['the tab reloads', { pageId: 2, audioSeq: 0 }],
+		])('reads the state again when %s', async (_, change) => {
+			const sendMessage = mockTabs({ ...activeState, semitones: 3, audio: 'error', audioSeq: 5 })
+			const view = renderApp()
+			await view.findByText('+3')
+			sendMessage.mockResolvedValue({
+				ok: true,
+				state: { ...activeState, ...change, semitones: -2 },
+			} satisfies PopupResponse as never)
+
+			await pushStatus('idle', change.audioSeq, 1, change)
+
+			expect(await view.findByText('-2')).toBeInTheDocument()
 			expect(view.queryByRole('status')).not.toBeInTheDocument()
 		})
 

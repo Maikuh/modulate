@@ -91,6 +91,7 @@ export default defineContentScript({
 		// Bumped with every status change, so the popup can order a reply it got
 		// against a later status push (see `PlayerState.audioSeq`).
 		let audioSeq = 0
+		const pageId = performance.timeOrigin
 		let lastBadge: Omit<BadgeMessage, 'status' | 'audioSeq'> | null = null
 
 		function setAudioStatus(status: AudioStatus): void {
@@ -131,10 +132,10 @@ export default defineContentScript({
 			}
 		})
 
-		/** Whether YouTube's miniplayer is open (it plays over the feed). */
 		/** YouTube Music plays on across its pages, with a player bar and no miniplayer. */
 		const onMusic = () => location.hostname === 'music.youtube.com'
 
+		/** Whether YouTube's miniplayer is open (it plays over the feed). */
 		function miniplayerActive(): boolean {
 			return document.querySelector('ytd-app')?.hasAttribute(MINIPLAYER_ATTR) ?? false
 		}
@@ -154,9 +155,9 @@ export default defineContentScript({
 				}
 				return { videoId: fromUrl, title: undefined }
 			}
-			return { videoId: null, title: undefined }
 			if (fromUrl != null) return { videoId: fromUrl, title: getVideoTitle(fromUrl) ?? undefined }
 			if (held && miniplayerActive()) return held
+			return { videoId: null, title: undefined }
 		}
 
 		/** Read the state the popup needs to render the controls. */
@@ -172,6 +173,7 @@ export default defineContentScript({
 				tempo: setting.tempo,
 				audio: audioStatus,
 				audioSeq,
+				pageId,
 			}
 		}
 
@@ -204,7 +206,8 @@ export default defineContentScript({
 			const resolved = resolveSetting(global, video)
 			const badge: NonNullable<typeof lastBadge> = {
 				type: 'MODULATE_BADGE',
-				onVideo: videoId != null,
+				videoId,
+				pageId,
 				semitones: resolved.semitones,
 				tempo: resolved.tempo,
 			}

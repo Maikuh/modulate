@@ -55,7 +55,7 @@ async function send(msg: PopupMessage): Promise<SendResult> {
  * meanwhile (see the listener in `App`) can be newer than the reply's.
  */
 function newest(current: PlayerState | null, next: PlayerState): PlayerState {
-	if (!current || current.audioSeq <= next.audioSeq) return next
+	if (!current || current.pageId !== next.pageId || current.audioSeq <= next.audioSeq) return next
 	return { ...next, audio: current.audio, audioSeq: current.audioSeq }
 }
 
@@ -118,7 +118,15 @@ function App() {
 			if (badge?.type !== 'MODULATE_BADGE') return
 			if (sender.tab?.id == null || sender.tab.id !== tabId.value) return
 			const current = state.value
-			if (!current || badge.audioSeq < current.audioSeq) return
+			if (!current) return
+			// Another video (autoplay) or a reloaded page: nothing shown holds any more.
+			if (badge.pageId !== current.pageId || badge.videoId !== current.videoId) {
+				void send({ type: 'GET_STATE' }).then((r) => {
+					if (r.kind === 'state') state.value = newest(state.value, r.state)
+				})
+				return
+			}
+			if (badge.audioSeq < current.audioSeq) return
 			state.value = { ...current, audio: badge.status, audioSeq: badge.audioSeq }
 		}
 		browser.runtime.onMessage.addListener(onMessage)

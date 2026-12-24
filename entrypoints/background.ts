@@ -19,7 +19,7 @@ const NAME = 'Modulate'
  * says both values, and why they aren't playing when they aren't.
  */
 export function tooltip(message: BadgeMessage): string {
-	if (!message.onVideo) return NAME
+	if (message.videoId == null) return NAME
 	if (isNoOp(message)) return `${NAME}: original pitch and speed`
 	const values = `${formatSemitones(message.semitones)} st · ${message.tempo.toFixed(2)}×`
 	if (message.status === 'error') return `${NAME}: ${values} (audio failed; reload the tab)`
@@ -101,7 +101,7 @@ export default defineBackground(() => {
 		const tabId = sender.tab?.id
 		if (tabId == null || !action) return
 
-		setIcon(tabId, message.onVideo)
+		setIcon(tabId, message.videoId != null)
 
 		// Badge stays compact: negative pitch keeps its `-`, positive drops the `+`.
 		// Tempo-only gets a glyph rather than the number — the badge fits roughly four

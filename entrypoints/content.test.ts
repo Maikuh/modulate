@@ -691,7 +691,7 @@ describe('content script', () => {
 			expect(cs.applies().at(-1)).toMatchObject({ semitones: 2 })
 			expect(await send({ type: 'GET_STATE' })).toMatchObject({ videoId: 'mini1', semitones: 2 })
 			expect(browser.runtime.sendMessage).toHaveBeenCalledWith(
-				expect.objectContaining({ onVideo: true, semitones: 2 }),
+				expect.objectContaining({ videoId: 'mini1', semitones: 2 }),
 			)
 			cs.stop()
 		})
@@ -822,7 +822,8 @@ describe('content script', () => {
 
 			expect(browser.runtime.sendMessage).toHaveBeenLastCalledWith({
 				type: 'MODULATE_BADGE',
-				onVideo: true,
+				videoId: 'vid1',
+				pageId: performance.timeOrigin,
 				semitones: 3,
 				tempo: 1,
 				status: 'idle',
@@ -858,7 +859,7 @@ describe('content script', () => {
 			const cs = await startContentScript({ injection: 'error' })
 
 			expect(browser.runtime.sendMessage).toHaveBeenLastCalledWith(
-				expect.objectContaining({ onVideo: true, semitones: 3, status: 'error' }),
+				expect.objectContaining({ videoId: 'vid1', semitones: 3, status: 'error' }),
 			)
 			expect(cs.applies()).toHaveLength(0)
 			cs.stop()
@@ -869,7 +870,7 @@ describe('content script', () => {
 			const cs = await startContentScript()
 
 			expect(browser.runtime.sendMessage).toHaveBeenLastCalledWith(
-				expect.objectContaining({ type: 'MODULATE_BADGE', onVideo: false }),
+				expect.objectContaining({ type: 'MODULATE_BADGE', videoId: null }),
 			)
 			cs.stop()
 		})

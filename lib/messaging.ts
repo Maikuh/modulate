@@ -64,8 +64,10 @@ const AUDIO_STATUSES: readonly AudioStatus[] = [
 /** Sent from the content script to the background script to drive the toolbar badge. */
 export interface BadgeMessage {
 	type: 'MODULATE_BADGE'
-	/** Whether the sending tab is on a watchable video (drives the toolbar icon). */
-	onVideo: boolean
+	/** The video the sending tab is on, or `null` (drives the toolbar icon). */
+	videoId: string | null
+	/** The page load it came from (see `PlayerState.pageId`). */
+	pageId: number
 	/** Effective semitones currently applied in the sending tab. */
 	semitones: number
 	/** Effective tempo currently applied in the sending tab. */
@@ -227,6 +229,8 @@ export interface PlayerState {
 	 * `BadgeMessage`s — and needs this to tell which of the two is newer.
 	 */
 	audioSeq: number
+	/** Tells one load of the tab's page from the next: `audioSeq` restarts with it. */
+	pageId: number
 }
 
 /**

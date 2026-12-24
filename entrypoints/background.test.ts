@@ -36,7 +36,8 @@ function installStubs() {
 function badge(overrides: Partial<BadgeMessage> = {}): BadgeMessage {
 	return {
 		type: 'MODULATE_BADGE',
-		onVideo: true,
+		videoId: 'abc',
+		pageId: 1,
 		semitones: 0,
 		tempo: 1,
 		status: 'applied',
@@ -146,19 +147,19 @@ describe('background — tooltip', () => {
 	})
 
 	it('names the extension alone off a video, and the original values at the no-op', () => {
-		expect(tooltip(badge({ onVideo: false, semitones: 3 }))).toBe('Modulate')
+		expect(tooltip(badge({ videoId: null, semitones: 3 }))).toBe('Modulate')
 		expect(tooltip(badge())).toBe('Modulate: original pitch and speed')
 	})
 })
 
 describe('background — toolbar icon', () => {
 	it('uses the colored set on a watchable video', async () => {
-		await sendBadge(badge({ onVideo: true }))
+		await sendBadge(badge())
 		expect(iconDir()).toBe('icons')
 	})
 
 	it('uses the grayscale set off a video', async () => {
-		await sendBadge(badge({ onVideo: false }))
+		await sendBadge(badge({ videoId: null }))
 		expect(iconDir()).toBe('icons-disabled')
 	})
 
