@@ -46,7 +46,7 @@ export default defineBackground(() => {
 	// Settings saved but not audible yet (waiting for a click in the page) or not at
 	// all (engine failure): the badge still shows what is set, but muted.
 	const INACTIVE = '#8a8a93'
-	const ERROR = '#d93025'
+	const ERROR = '#be123c'
 
 	// Toolbar icon: colored on a watchable video, grayscale otherwise. The content
 	// script is the authority on whether its tab holds a video — in MV3 the

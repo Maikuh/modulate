@@ -29,7 +29,7 @@
 	--text-dim: #a59c92;
 	--text-faint: #8f857a;
 
-	--danger: #ff5a52;
+	--danger: #ff5c7a;
 
 	--radius-sm: 8px;
 	--radius: 12px;
@@ -59,7 +59,7 @@
 		--text-faint: #746a60;
 		--accent-text: #b54300;
 		--accent-soft: rgba(255, 106, 26, 0.12);
-		--danger: #c22b25;
+		--danger: #be123c;
 		--shadow-sm: 0 1px 2px rgba(80, 50, 20, 0.08);
 		--shadow: 0 16px 40px -16px rgba(80, 50, 20, 0.24);
 	}
@@ -218,7 +218,7 @@ body {
 .btn--danger:hover {
 	border-color: var(--danger);
 	color: var(--danger);
-	background: rgba(255, 90, 82, 0.1);
+	background: color-mix(in srgb, var(--danger) 10%, transparent);
 }
 
 .icon-btn {
@@ -241,7 +241,7 @@ body {
 .icon-btn:hover {
 	border-color: var(--danger);
 	color: var(--danger);
-	background: rgba(255, 90, 82, 0.1);
+	background: color-mix(in srgb, var(--danger) 10%, transparent);
 }
 .icon-btn svg {
 	width: 16px;

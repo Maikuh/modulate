@@ -224,9 +224,9 @@ body {
 .o-error {
 	margin: 0 0 4px;
 	padding: 10px 14px;
-	border: 1px solid color-mix(in srgb, #ef4444 40%, transparent);
+	border: 1px solid color-mix(in srgb, var(--danger) 40%, transparent);
 	border-radius: 8px;
-	background: color-mix(in srgb, #ef4444 12%, transparent);
+	background: color-mix(in srgb, var(--danger) 12%, transparent);
 	font-size: 13px;
 	line-height: 1.5;
 	color: var(--text);
