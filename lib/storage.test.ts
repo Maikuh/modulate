@@ -57,6 +57,18 @@ describe('video settings round-trip', () => {
 		now.mockRestore()
 	})
 
+	it('writes nothing for a nudge past the end of the range', async () => {
+		await setVideoSetting('abc', { semitones: MAX_SEMITONES })
+		const before = await getRawVideoSetting('abc')
+		const set = vi.spyOn(fakeBrowser.storage.local, 'set')
+
+		await setVideoSetting('abc', { semitones: MAX_SEMITONES + 1 })
+
+		expect(set).not.toHaveBeenCalled()
+		expect(await getRawVideoSetting('abc')).toEqual(before)
+		set.mockRestore()
+	})
+
 	it('getRawVideoSetting returns undefined when no explicit entry', async () => {
 		expect(await getRawVideoSetting('missing')).toBeUndefined()
 		await setVideoSetting('abc', { semitones: 1 })
@@ -214,10 +226,10 @@ describe('no-op pruning', () => {
 		expect(await listVideoSettings()).toEqual({})
 	})
 
-	// RESET writes DEFAULT_VIDEO_SETTING, which is the no-op, so it self-cleans.
+	// RESET writes the no-op values, so it self-cleans.
 	it('makes RESET remove the entry rather than blank it', async () => {
 		await setVideoSetting('abc', { semitones: 7, title: 'Song' })
-		await setVideoSetting('abc', { ...DEFAULT_VIDEO_SETTING, title: 'Song' })
+		await setVideoSetting('abc', { semitones: 0, tempo: 1, title: 'Song' })
 		expect(await listVideoSettings()).toEqual({})
 	})
 

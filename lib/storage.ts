@@ -74,15 +74,12 @@ export async function setVideoSetting(
 	const defined = Object.fromEntries(Object.entries(partial).filter(([, v]) => v !== undefined))
 	// Clamp here rather than at each call site: this is the only way a value enters
 	// storage, so enforcing the range at the mutator means callers can't forget.
-	// "Last tuned", not "last written": switching a video on or off, or a title
-	// catching up, doesn't move it to the top of the options list.
-	const tuned = 'semitones' in defined || 'tempo' in defined
 	const previous = normalize(stored)
-	const next = normalize({
-		...previous,
-		...defined,
-		updatedAt: tuned ? Date.now() : previous?.updatedAt,
-	})!
+	const next = normalize({ ...previous, ...defined, updatedAt: previous?.updatedAt })!
+	// "Last tuned", not "last written": switching a video on or off, a title catching
+	// up or a nudge at the end of the range doesn't move it up the options list.
+	const { semitones, tempo } = previous ?? DEFAULT_VIDEO_SETTING
+	if (next.semitones !== semitones || next.tempo !== tempo) next.updatedAt = Date.now()
 
 	// Prune rather than store an enabled entry sitting at the no-op: `resolveSetting`
 	// cannot tell it apart from having no entry at all, so it holds no information
@@ -96,7 +93,10 @@ export async function setVideoSetting(
 		return next
 	}
 
-	await storage.setItem(videoKey(videoId), next)
+	// Firefox announces a write even when the value is the same, and every one re-applies.
+	if (JSON.stringify(next) !== JSON.stringify(previous)) {
+		await storage.setItem(videoKey(videoId), next)
+	}
 	return next
 }
 
