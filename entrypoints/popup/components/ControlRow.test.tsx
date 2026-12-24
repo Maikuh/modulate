@@ -16,6 +16,7 @@ function setup(overrides: Partial<Parameters<typeof ControlRow>[0]> = {}) {
 		step: 1,
 		resetValue: 0,
 		displayValue: (v: number) => <>{v}</>,
+		valueText: (v: number) => `${v} units`,
 		onStep: vi.fn(),
 		onSet: vi.fn(),
 		onReset: vi.fn(),
@@ -34,6 +35,11 @@ describe('ControlRow', () => {
 	it('renders the formatted readout', () => {
 		const { view } = setup({ value: 5, displayValue: (v) => <>{v} st</> })
 		expect(view.getByText('5 st')).toBeInTheDocument()
+	})
+
+	it('tells screen readers the value with its unit', () => {
+		const { view } = setup({ value: 5 })
+		expect(view.getByRole('slider')).toHaveAttribute('aria-valuetext', '5 units')
 	})
 
 	it('steps down by -step on the decrease button', async () => {
@@ -107,6 +113,7 @@ describe('ControlRow', () => {
 			step: 1,
 			resetValue: 0,
 			displayValue: (v: number) => <>{v}</>,
+			valueText: (v: number) => `${v} units`,
 			onStep: vi.fn(),
 			onSet,
 			onReset: vi.fn(),
@@ -140,6 +147,7 @@ describe('ControlRow', () => {
 			step: 1,
 			resetValue: 0,
 			displayValue: (v: number) => <>{v}</>,
+			valueText: (v: number) => `${v} units`,
 			onStep: vi.fn(),
 			onSet: vi.fn(async () => {
 				throw new Error('nope')

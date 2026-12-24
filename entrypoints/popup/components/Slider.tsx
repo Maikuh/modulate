@@ -1,6 +1,8 @@
 interface SliderProps {
 	label: string
 	value: number
+	/** The value with its unit, for screen readers. */
+	valueText: string
 	min: number
 	max: number
 	step: number
@@ -11,12 +13,23 @@ interface SliderProps {
 	disabled?: boolean
 }
 
-export function Slider({ label, value, min, max, step, onInput, onCommit, disabled }: SliderProps) {
+export function Slider({
+	label,
+	value,
+	valueText,
+	min,
+	max,
+	step,
+	onInput,
+	onCommit,
+	disabled,
+}: SliderProps) {
 	return (
 		<input
 			type="range"
 			className="slider"
 			aria-label={label}
+			aria-valuetext={valueText}
 			value={value}
 			min={min}
 			max={max}

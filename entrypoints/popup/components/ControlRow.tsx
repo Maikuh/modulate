@@ -16,6 +16,8 @@ interface ControlRowProps {
 	/** Value the control returns to; the reset affordance shows only when away from it. */
 	resetValue: number
 	displayValue: (v: number) => ComponentChildren
+	/** The value with its unit spelled out, for screen readers. */
+	valueText: (v: number) => string
 	onStep: (delta: number) => void
 	/** Set an absolute value. Settles once the change is saved (or failed). */
 	onSet: (value: number) => void | Promise<unknown>
@@ -32,6 +34,7 @@ export function ControlRow({
 	step,
 	resetValue,
 	displayValue,
+	valueText,
 	onStep,
 	onSet,
 	onReset,
@@ -98,6 +101,7 @@ export function ControlRow({
 				<Slider
 					label={label}
 					value={shown}
+					valueText={valueText(shown)}
 					min={min}
 					max={max}
 					step={step}

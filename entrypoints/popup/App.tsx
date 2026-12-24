@@ -2,6 +2,7 @@ import { useSignal } from '@preact/signals'
 import { useEffect } from 'preact/hooks'
 
 import { Toggle } from '@/components/Toggle'
+import { formatSemitones } from '@/lib/format'
 import { Logo, PitchIcon, TempoIcon, ResetIcon, GearIcon } from '@/lib/icons'
 import {
 	logSendFailure,
@@ -234,10 +235,11 @@ function App() {
 					resetValue={0}
 					displayValue={(v) => (
 						<>
-							{v > 0 ? `+${v}` : v}
+							{formatSemitones(v)}
 							<small>st</small>
 						</>
 					)}
+					valueText={(v) => `${formatSemitones(v)} ${Math.abs(v) === 1 ? 'semitone' : 'semitones'}`}
 					onStep={(delta) => dispatch({ type: 'NUDGE_SEMITONES', delta })}
 					onSet={(semitones) => dispatch({ type: 'SET_SEMITONES', semitones })}
 					onReset={() => dispatch({ type: 'SET_SEMITONES', semitones: 0 })}
@@ -260,6 +262,7 @@ function App() {
 							<small>×</small>
 						</>
 					)}
+					valueText={(v) => `${v.toFixed(2)} times normal speed`}
 					onStep={(delta) => dispatch({ type: 'NUDGE_TEMPO', delta })}
 					onSet={(tempo) => dispatch({ type: 'SET_TEMPO', tempo })}
 					onReset={() => dispatch({ type: 'SET_TEMPO', tempo: 1 })}
