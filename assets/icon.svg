@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 128 128">
+  <title>Modulate</title>
+  <rect width="128" height="128" rx="27" fill="#ff6a1a"/>
+  <g fill="#1a1714">
+    <rect x="16" y="48" width="16" height="50" rx="8"/>
+    <rect x="36" y="28" width="16" height="60" rx="8"/>
+    <rect x="56" y="58" width="16" height="42" rx="8"/>
+    <rect x="76" y="32" width="16" height="56" rx="8"/>
+    <rect x="96" y="48" width="16" height="50" rx="8" fill="#fbf8f4"/>
+  </g>
+</svg>

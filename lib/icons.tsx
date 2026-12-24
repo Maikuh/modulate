@@ -1,3 +1,5 @@
+import iconUrl from '@/assets/icon.svg'
+
 type IconProps = { className?: string }
 
 const base = {
@@ -9,25 +11,9 @@ const base = {
 	strokeLinejoin: 'round' as const,
 }
 
-/** Equalizer mark — the Modulate logo. */
+/** The extension's own icon. */
 export function Logo({ className }: IconProps) {
-	return (
-		<svg
-			className={className}
-			viewBox="0 0 24 24"
-			fill="none"
-			stroke="currentColor"
-			strokeWidth={2}
-			strokeLinecap="round"
-		>
-			<line x1="6" y1="3" x2="6" y2="21" />
-			<line x1="12" y1="3" x2="12" y2="21" />
-			<line x1="18" y1="3" x2="18" y2="21" />
-			<circle cx="6" cy="8.5" r="2.6" fill="currentColor" stroke="none" />
-			<circle cx="12" cy="15" r="2.6" fill="currentColor" stroke="none" />
-			<circle cx="18" cy="6.5" r="2.6" fill="currentColor" stroke="none" />
-		</svg>
-	)
+	return <img className={className} src={iconUrl} alt="" />
 }
 
 /** Musical note — pitch. */

@@ -4,6 +4,7 @@ import { defineConfig } from 'wxt'
 // See https://wxt.dev/api/config.html
 export default defineConfig({
 	modules: ['@wxt-dev/auto-icons'],
+	autoIcons: { baseIconPath: 'assets/icon.svg' },
 	vite: () => ({ plugins: [preact()] }),
 	manifest: ({ browser, manifestVersion }) => ({
 		name: 'Modulate',

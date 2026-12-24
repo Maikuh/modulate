@@ -155,9 +155,7 @@ function App() {
 		return (
 			<div className="popup">
 				<div className="state">
-					<span className="state__mark">
-						<Logo />
-					</span>
+					<Logo className="state__mark" />
 					<span className="dots">
 						<span />
 						<span />
@@ -175,9 +173,7 @@ function App() {
 		return (
 			<div className="popup">
 				<div className="state">
-					<span className="state__mark">
-						<Logo />
-					</span>
+					<Logo className="state__mark" />
 					<h1 className="state__title">Modulate</h1>
 					<p className="state__msg">{emptyMessage(initial.value)}</p>
 				</div>
@@ -192,9 +188,7 @@ function App() {
 		<div className="popup">
 			<header className="topbar">
 				<div className="brand">
-					<span className="brand__mark">
-						<Logo />
-					</span>
+					<Logo className="brand__mark" />
 					<span className="brand__text">
 						<span className="brand__name">Modulate</span>
 						<span className="brand__sub">Pitch &amp; tempo</span>

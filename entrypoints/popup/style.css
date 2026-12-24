@@ -26,18 +26,8 @@ body {
 }
 
 .brand__mark {
-	display: grid;
-	place-items: center;
 	width: 30px;
 	height: 30px;
-	border-radius: 9px;
-	background: var(--accent-grad);
-	color: #fff;
-	box-shadow: var(--shadow-accent);
-}
-.brand__mark svg {
-	width: 18px;
-	height: 18px;
 }
 
 .brand__text {
@@ -337,18 +327,8 @@ body {
 	text-align: center;
 }
 .state__mark {
-	display: grid;
-	place-items: center;
 	width: 54px;
 	height: 54px;
-	border-radius: 16px;
-	background: var(--accent-grad);
-	color: #fff;
-	box-shadow: var(--shadow-accent);
-}
-.state__mark svg {
-	width: 28px;
-	height: 28px;
 }
 .state__title {
 	font-size: 16px;

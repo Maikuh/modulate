@@ -20,18 +20,8 @@ body {
 	margin-bottom: 40px;
 }
 .o-mark {
-	display: grid;
-	place-items: center;
 	width: 46px;
 	height: 46px;
-	border-radius: 14px;
-	background: var(--accent-grad);
-	color: #fff;
-	box-shadow: var(--shadow-accent);
-}
-.o-mark svg {
-	width: 26px;
-	height: 26px;
 }
 .o-title {
 	display: flex;

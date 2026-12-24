@@ -5,22 +5,22 @@ import sharp from 'sharp'
 import { defineWxtModule } from 'wxt/modules'
 
 // Generate a grayscale "disabled" icon set alongside the colored set that
-// `@wxt-dev/auto-icons` produces from `assets/icon.png`. The background script
+// `@wxt-dev/auto-icons` produces from `assets/icon.svg`. The background script
 // swaps to these per tab when the tab isn't a YouTube watch page (see
-// `entrypoints/background.ts`). Sized from `assets/icon-disabled.png` the same
-// way auto-icons sizes the active icon, so neither set is committed as derived
-// PNGs — only the two source images are.
+// `entrypoints/background.ts`). Both sets come from that one source image, so
+// no derived PNG is committed.
 const SIZES = [128, 48, 32, 16]
 const DIR = 'icons-disabled'
 
 export default defineWxtModule((wxt) => {
-	const src = resolve(wxt.config.srcDir, 'assets/icon-disabled.png')
+	const src = resolve(wxt.config.srcDir, 'assets/icon.svg')
 
 	wxt.hooks.hook('build:done', async (wxt, output) => {
 		await mkdir(resolve(wxt.config.outDir, DIR), { recursive: true })
 		for (const size of SIZES) {
 			await sharp(src)
 				.resize(size)
+				.grayscale()
 				.png()
 				.toFile(resolve(wxt.config.outDir, `${DIR}/${size}.png`))
 			output.publicAssets.push({ type: 'asset', fileName: `${DIR}/${size}.png` })

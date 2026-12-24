@@ -132,9 +132,7 @@ function App() {
 	return (
 		<div className="options" aria-busy={!loaded.value}>
 			<header className="o-head">
-				<span className="o-mark">
-					<Logo />
-				</span>
+				<Logo className="o-mark" />
 				<div>
 					<h1 className="o-title">
 						Modulate
