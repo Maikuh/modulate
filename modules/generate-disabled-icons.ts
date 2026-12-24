@@ -10,9 +10,6 @@ import { defineWxtModule } from 'wxt/modules'
 // `entrypoints/background.ts`). Sized from `assets/icon-disabled.png` the same
 // way auto-icons sizes the active icon, so neither set is committed as derived
 // PNGs — only the two source images are.
-//
-// `sharp` is resolved transitively (it's an `@wxt-dev/auto-icons` dependency),
-// matching that module's own usage.
 const SIZES = [128, 48, 32, 16]
 const DIR = 'icons-disabled'
 
