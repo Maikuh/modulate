@@ -129,11 +129,24 @@ function start(script: HTMLElement = extensionScript()): HTMLElement {
 	return script
 }
 
-/** Put a player element on the page. */
-function mountVideo(className = 'html5-main-video'): HTMLVideoElement {
+/** Put a <video> on the page outside any player, as a feed preview is. */
+function mountStray(className = 'html5-main-video'): HTMLVideoElement {
 	const el = document.createElement('video')
 	el.className = className
 	document.body.append(el)
+	return el
+}
+
+/** Put a <video> in the main player, mounting the player if needed. */
+function mountVideo(): HTMLVideoElement {
+	let player = document.querySelector('#movie_player')
+	if (!player) {
+		player = document.createElement('div')
+		player.id = 'movie_player'
+		document.body.append(player)
+	}
+	const el = mountStray()
+	player.append(el)
 	return el
 }
 
@@ -260,24 +273,54 @@ describe('injected script — lazy capture', () => {
 })
 
 describe('injected script — element resolution', () => {
-	// querySelector matches in tree order, so a selector LIST would return whichever
-	// <video> comes first in the DOM rather than the player.
-	it('prefers the player element over a video that precedes it', async () => {
-		const preview = mountVideo('preview-video')
-		const player = mountVideo('html5-main-video')
-		expect(preview.compareDocumentPosition(player) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+	/** Deliver settings and let the wait for the player run out. */
+	async function postAndWaitOut(msg: ApplyMessage): Promise<void> {
+		channel.dispatchEvent(new CustomEvent(APPLY_EVENT, { detail: JSON.stringify(msg) }))
+		await vi.advanceTimersByTimeAsync(10_000)
+	}
 
+	beforeEach(() => {
+		vi.useFakeTimers()
+		vi.spyOn(console, 'warn').mockImplementation(() => {})
 		start()
-		await post(message({ semitones: 1 }))
+	})
+	afterEach(() => vi.useRealTimers())
 
-		expect(engine.ensureGraph).toHaveBeenCalledWith(player, PROCESSOR_URL)
+	// A preview carries the player's class, and capturing it can't be undone.
+	it('waits for the player rather than taking a feed preview', async () => {
+		mountStray()
+		channel.dispatchEvent(
+			new CustomEvent(APPLY_EVENT, { detail: JSON.stringify(message({ semitones: 1 })) }),
+		)
+		await vi.advanceTimersByTimeAsync(5000)
+		expect(engine.ensureGraph).not.toHaveBeenCalled()
+
+		const player = mountVideo()
+		await vi.advanceTimersByTimeAsync(0)
+		expect(engine.ensureGraph.mock.calls).toEqual([[player, PROCESSOR_URL]])
 	})
 
-	it('falls back to any video when the player class is absent', async () => {
-		const only = mountVideo('some-other-player')
-		start()
-		await post(message({ semitones: 1 }))
-		expect(engine.ensureGraph).toHaveBeenCalledWith(only, PROCESSOR_URL)
+	it('falls back to any video when no player shows up, without waiting again', async () => {
+		const only = mountStray('some-other-player')
+		await postAndWaitOut(message({ semitones: 1 }))
+		expect(engine.ensureGraph).toHaveBeenLastCalledWith(only, PROCESSOR_URL)
+
+		channel.dispatchEvent(
+			new CustomEvent(APPLY_EVENT, { detail: JSON.stringify(message({ semitones: 2 })) }),
+		)
+		await vi.advanceTimersByTimeAsync(0)
+		expect(engine.apply).toHaveBeenLastCalledWith({ semitones: 2, tempo: 1 })
+	})
+
+	it('applies to a player that mounts after the wait ran out', async () => {
+		await postAndWaitOut(message({ semitones: 1 }))
+		expect(engine.ensureGraph).not.toHaveBeenCalled()
+
+		const player = mountVideo()
+		player.dispatchEvent(new Event('loadstart'))
+		await vi.advanceTimersByTimeAsync(0)
+
+		expect(engine.ensureGraph).toHaveBeenCalledWith(player, PROCESSOR_URL)
 	})
 })
 
@@ -385,7 +428,7 @@ describe('injected script — playing reports', () => {
 		start()
 		const seen = collectPlaying()
 		current = { video_id: 'a' }
-		mountVideo('preview').dispatchEvent(new Event('loadstart'))
+		mountStray('preview').dispatchEvent(new Event('loadstart'))
 		expect(seen).toEqual([])
 	})
 

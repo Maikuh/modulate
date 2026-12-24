@@ -76,26 +76,29 @@ function start(channel: HTMLScriptElement, processorUrl?: string): void {
 		return
 	}
 
-	/** Find the player's media element (mounts late on first load). */
-	function findVideo(): HTMLVideoElement | null {
-		// Separate queries rather than one selector list: `querySelector` returns the
-		// first match in TREE order, so a list hands back any stray <video> that
-		// happens to precede the player (feed hover-previews, inline players) and the
-		// specific selector never wins. Capture is one-shot and irreversible, so
-		// binding the wrong element cannot be undone.
-		//
+	/** The <video> of the player in use, or null before it mounts. */
+	function playerVideo(): HTMLVideoElement | null {
 		// Shorts play in a player of their own, and once both have been visited both
 		// stay in the page: the URL says which one is in use. The main player also
 		// plays the miniplayer, over the feed.
 		const player = location.pathname.startsWith('/shorts/') ? '#shorts-player' : '#movie_player'
-		return (
-			document.querySelector<HTMLVideoElement>(`${player} video`) ??
-			document.querySelector<HTMLVideoElement>('video.html5-main-video') ??
-			document.querySelector<HTMLVideoElement>('video')
-		)
+		return document.querySelector<HTMLVideoElement>(`${player} video`)
 	}
 
-	/** Resolve once a <video> exists, or null after a timeout. */
+	/** What a page without a player we know plays, once the wait for one ran out. */
+	let fallback: HTMLVideoElement | null = null
+	/** That wait ran out: the player still counts when it mounts later. */
+	let playerMissing = false
+
+	/** Find the media element to drive. */
+	function findVideo(): HTMLVideoElement | null {
+		return playerVideo() ?? (fallback?.isConnected ? fallback : null)
+	}
+
+	/**
+	 * Resolve once the player's <video> exists. Any other one is taken only after the
+	 * timeout: feed previews use the player's markup too, and a capture can't be undone.
+	 */
 	function waitForVideo(timeoutMs = 10_000): Promise<HTMLVideoElement | null> {
 		return new Promise((resolve) => {
 			// Cleared on the observer path: this watches the whole document with
@@ -113,6 +116,10 @@ function start(channel: HTMLScriptElement, processorUrl?: string): void {
 			observer.observe(document.documentElement, { childList: true, subtree: true })
 			timer = setTimeout(() => {
 				observer.disconnect()
+				playerMissing = true
+				fallback =
+					document.querySelector<HTMLVideoElement>('video.html5-main-video') ??
+					document.querySelector<HTMLVideoElement>('video')
 				resolve(findVideo())
 			}, timeoutMs)
 		})
@@ -319,8 +326,7 @@ function start(channel: HTMLScriptElement, processorUrl?: string): void {
 		const el = findVideo() ?? (await waitForVideo())
 		if (dirty) return null
 		if (!el) {
-			// Ten seconds with no <video>. The media-event replay can't fire (no element
-			// was ever bound); only the next message from the content script retries.
+			// Ten seconds with no <video>. The player's first `loadstart` retries.
 			console.warn('[modulate] no <video> found; settings not applied')
 			return 'no-video'
 		}
@@ -420,6 +426,10 @@ function start(channel: HTMLScriptElement, processorUrl?: string): void {
 			type,
 			(event) => {
 				if ((event.target as Element).closest?.('#movie_player')) reportPlaying()
+				if (playerMissing && event.target === playerVideo()) {
+					playerMissing = false
+					if (lastMsg) schedule()
+				}
 			},
 			true,
 		)
