@@ -66,19 +66,17 @@ export default defineBackground(() => {
 			?.catch?.((err: unknown) => logSendFailure('setIcon failed', err))
 	}
 
-	// A full-document navigation clears the per-tab icon override back to grayscale.
-	// Without this, leaving a colored YouTube tab for another site would strand the
-	// colored icon (the override persists; the content script is gone). YouTube's
-	// own SPA navigations don't load a document, so the content script's badge
-	// message — not this — keeps the icon in sync while staying on YouTube.
-	browser.tabs.onUpdated.addListener((tabId, info) => {
-		if (info.status !== 'loading') return
-		setIcon(tabId, false)
-		// The tooltip is a per-tab override too.
-		action
-			?.setTitle?.({ tabId, title: NAME })
-			?.catch?.((err: unknown) => logSendFailure('setTitle failed', err))
-	})
+	// Chrome and Firefox drop a tab's icon, title and badge when it loads another
+	// document. Safari isn't known to, so there a loading tab is reset by hand.
+	if (import.meta.env.BROWSER === 'safari') {
+		browser.tabs.onUpdated.addListener((tabId, info) => {
+			if (info.status !== 'loading') return
+			setIcon(tabId, false)
+			action
+				?.setTitle?.({ tabId, title: NAME })
+				?.catch?.((err: unknown) => logSendFailure('setTitle failed', err))
+		})
+	}
 
 	// Keyboard shortcuts: forward to the active tab's content script.
 	browser.commands?.onCommand.addListener(async (command) => {

@@ -149,11 +149,6 @@ describe('background — tooltip', () => {
 		expect(tooltip(badge({ onVideo: false, semitones: 3 }))).toBe('Modulate')
 		expect(tooltip(badge())).toBe('Modulate: original pitch and speed')
 	})
-
-	it('resets on a full-document navigation', async () => {
-		await fakeBrowser.tabs.onUpdated.trigger(7, { status: 'loading' }, {} as never)
-		expect(action.setTitle).toHaveBeenLastCalledWith({ tabId: 7, title: 'Modulate' })
-	})
 })
 
 describe('background — toolbar icon', () => {
@@ -167,19 +162,24 @@ describe('background — toolbar icon', () => {
 		expect(iconDir()).toBe('icons-disabled')
 	})
 
-	// A per-tab override outlives the content script, so leaving a colored YouTube
-	// tab for another site would strand the colored icon.
-	it('resets to grayscale on a full-document navigation', async () => {
+	// `loading` fires for in-page navigations too, even a `replaceState` to the same
+	// URL, which no badge message follows: a reset there would stick on the video.
+	it('leaves a loading tab to the browser', async () => {
 		await fakeBrowser.tabs.onUpdated.trigger(7, { status: 'loading' }, {} as never)
-		expect(iconDir()).toBe('icons-disabled')
+		expect(action.setIcon).not.toHaveBeenCalled()
+		expect(action.setTitle).not.toHaveBeenCalled()
 	})
 
-	// YouTube's SPA navigations don't load a document; the content script's badge
-	// message keeps the icon in sync while staying on YouTube. Resetting on
-	// 'complete' would fight it.
-	it('does not touch the icon when a navigation completes', async () => {
-		await fakeBrowser.tabs.onUpdated.trigger(7, { status: 'complete' }, {} as never)
-		expect(action.setIcon).not.toHaveBeenCalled()
+	it('resets a loading tab itself on Safari', async () => {
+		vi.stubEnv('BROWSER', 'safari')
+		try {
+			background.main()
+		} finally {
+			vi.unstubAllEnvs()
+		}
+		await fakeBrowser.tabs.onUpdated.trigger(7, { status: 'loading' }, {} as never)
+		expect(iconDir()).toBe('icons-disabled')
+		expect(action.setTitle).toHaveBeenLastCalledWith({ tabId: 7, title: 'Modulate' })
 	})
 })
 
