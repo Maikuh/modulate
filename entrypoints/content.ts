@@ -125,29 +125,38 @@ export default defineContentScript({
 			const next = parsePlayingMessage(detail)
 			if (!next || next.videoId === playing?.videoId) return
 			playing = next
-			// The miniplayer moved on to another video (autoplay) with no navigation.
-			if (getVideoId(location.href) == null && miniplayerActive()) {
+			// The miniplayer or Music's bar moved on to another video with no navigation.
+			if (getVideoId(location.href) == null && (miniplayerActive() || onMusic())) {
 				scheduleApply('miniplayer-video')
 			}
 		})
 
 		/** Whether YouTube's miniplayer is open (it plays over the feed). */
+		/** YouTube Music plays on across its pages, with a player bar and no miniplayer. */
+		const onMusic = () => location.hostname === 'music.youtube.com'
+
 		function miniplayerActive(): boolean {
 			return document.querySelector('ytd-app')?.hasAttribute(MINIPLAYER_ATTR) ?? false
 		}
 
 		/**
-		 * The video this tab is on: the one the URL names, or the miniplayer's while it
-		 * plays over a page that names none. Only while it is open: the player keeps
-		 * the last video's ID after the miniplayer closes.
+		 * The video this tab is on: the one the URL names, or the player's while the
+		 * miniplayer or Music's bar plays over a page that names none. The miniplayer
+		 * only counts while open: the player keeps the last video's ID after it closes.
 		 */
 		function currentVideo(): { videoId: string | null; title: string | undefined } {
 			const fromUrl = getVideoId(location.href)
-			if (fromUrl != null) return { videoId: fromUrl, title: getVideoTitle(fromUrl) ?? undefined }
-			if (playing && miniplayerActive()) {
-				return { videoId: playing.videoId, title: playing.title ?? undefined }
+			const held = playing && { videoId: playing.videoId, title: playing.title ?? undefined }
+			if (onMusic()) {
+				// Music's own title tags still name the first song of the visit.
+				if (fromUrl == null || held?.videoId === fromUrl) {
+					return held ?? { videoId: null, title: undefined }
+				}
+				return { videoId: fromUrl, title: undefined }
 			}
 			return { videoId: null, title: undefined }
+			if (fromUrl != null) return { videoId: fromUrl, title: getVideoTitle(fromUrl) ?? undefined }
+			if (held && miniplayerActive()) return held
 		}
 
 		/** Read the state the popup needs to render the controls. */

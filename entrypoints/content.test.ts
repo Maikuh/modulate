@@ -778,6 +778,43 @@ describe('content script', () => {
 		})
 	})
 
+	// Its player bar keeps playing on every page, and picks the next song by itself.
+	describe('YouTube Music', () => {
+		beforeEach(async () => {
+			setUrl('https://music.youtube.com/watch?v=song1')
+			await setVideoSetting('song1', { semitones: 2 })
+			await setVideoSetting('song2', { semitones: 5 })
+		})
+
+		it('keeps following the player away from the watch page', async () => {
+			const cs = await startContentScript()
+			cs.playing('song1', 'Song one')
+			setUrl('https://music.youtube.com/')
+			cs.reset()
+
+			cs.playing('song2', 'Song two')
+			await tick()
+
+			expect(cs.applies()).toEqual([expect.objectContaining({ semitones: 5 })])
+			await send({ type: 'NUDGE_SEMITONES', delta: 1 })
+			expect(await getRawVideoSetting('song2')).toMatchObject({ semitones: 6, title: 'Song two' })
+			cs.stop()
+		})
+
+		it("takes titles from the player, not the page's stale tags", async () => {
+			document.title = 'First song of the visit | YouTube Music'
+			const cs = await startContentScript()
+			await send({ type: 'NUDGE_SEMITONES', delta: 1 })
+			expect(await getRawVideoSetting('song1')).not.toHaveProperty('title')
+
+			cs.playing('song1', 'Song one')
+			await send({ type: 'NUDGE_SEMITONES', delta: 1 })
+			expect(await getRawVideoSetting('song1')).toMatchObject({ semitones: 4, title: 'Song one' })
+			document.title = ''
+			cs.stop()
+		})
+	})
+
 	describe('toolbar badge', () => {
 		it('reports the effective settings for the tab', async () => {
 			await setVideoSetting('vid1', { semitones: 3 })
