@@ -36,8 +36,9 @@ export default defineConfig({
 				128: 'icons-disabled/128.png',
 			},
 		},
-		// Firefox (AMO) requires a data-collection disclosure. Modulate stores
-		// settings only in local storage and transmits nothing → "none".
+		// Firefox (AMO) requires a data-collection disclosure. Modulate collects
+		// nothing → "none": settings stay in local storage, and the one thing fetched
+		// is the options page's thumbnails, from YouTube's image host.
 		...(browser === 'firefox' && {
 			browser_specific_settings: {
 				gecko: {

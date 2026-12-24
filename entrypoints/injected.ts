@@ -13,8 +13,15 @@ import {
 import { NO_OP, isNoOp } from '@/lib/settings'
 
 /**
- * Runs in the page's MAIN world. Owns the Web
- * Audio graph, which cannot live in the content-script sandbox: Firefox throws
+ * Page-realm slot for the instance that owns the audio graph: a function that
+ * adopts another content script's channel.
+ */
+export const INSTANCE_KEY = Symbol.for('modulate.injected')
+
+type Adopt = (channel: EventTarget) => void
+
+/**
+ * Runs in the page's MAIN world. Owns the Web Audio graph, which cannot live in the content-script sandbox: Firefox throws
  * `DataCloneError` when an `AudioWorkletNode` serializes a sandbox-created
  * `processorOptions` object into the page-realm worklet.
  *
@@ -24,14 +31,6 @@ import { NO_OP, isNoOp } from '@/lib/settings'
  * The payload is a JSON string: primitives cross the content/page membrane
  * without `cloneInto`.
  */
-/**
- * Page-realm slot for the instance that owns the audio graph: a function that
- * adopts another content script's channel.
- */
-export const INSTANCE_KEY = Symbol.for('modulate.injected')
-
-type Adopt = (channel: EventTarget) => void
-
 export default defineUnlistedScript(() => {
 	if (import.meta.env.BROWSER === 'safari') {
 		// Safari runs this file at document_start via the manifest. The isolated

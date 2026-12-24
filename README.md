@@ -25,7 +25,7 @@ native pitch-preserving playback for speed-only adjustments.
 - **Improved speed controls on Safari** — Signalsmith Stretch preserves pitch even for
   speed-only changes to reduce the warble heard with Safari's built-in time-stretch.
 - **Per-video state** — each YouTube video keeps its own settings, keyed by video ID —
-  watch pages, Shorts, live streams, and videos playing in the miniplayer.
+  watch pages, Shorts, live streams, videos playing in the miniplayer, and YouTube Music.
 - **Global + per-video toggles** — a master switch plus an on/off per video.
 - **Keyboard shortcuts** — nudge pitch/tempo without opening the popup:
   - `Alt+Shift+Up` / `Alt+Shift+Down` — pitch up / down a semitone
@@ -55,6 +55,7 @@ watch page and click the toolbar icon for the popup controls.
 ```sh
 bun run build          # production build, Chrome (MV3)
 bun run build:firefox  # Firefox (MV2)
+bun run build:safari   # Safari (MV2)
 bun run zip            # packaged .zip for store upload (Chrome)
 bun run zip:firefox    # packaged .zip for store upload (Firefox)
 ```
@@ -97,12 +98,15 @@ One-time setup:
 3. The extension must already exist in each store it submits to — `wxt submit` updates
    a listing, it can't create the first one.
 
-To ship a release, bump `version` in `package.json` (WXT reads it into the manifest),
-commit, then push a matching tag:
+To ship a release from a clean `main`:
 
 ```sh
-git tag v0.1.0 && git push --tags
+bun pm version patch  # or minor, major
 ```
+
+It bumps `version` in `package.json` (WXT reads it into the manifest), commits and tags;
+the `postversion` script then pushes the commit and the tag. The workflow refuses a tag
+that doesn't match `package.json`.
 
 Dry-run locally first (uses `.env.submit`) to check auth without uploading:
 
@@ -146,7 +150,7 @@ popup (Preact) --PopupMessage-->  content script  --ApplyMessage (JSON)-->   inj
 - **`entrypoints/background.ts`** — drives keyboard `commands` and the toolbar badge.
 
 State lives in `chrome.storage.local`: a master switch (`globalEnabled`) and one
-`{ enabled, semitones, tempo, title? }` entry per tuned video (`video:<videoId>`).
+`{ enabled, semitones, tempo, title?, updatedAt? }` entry per tuned video (`video:<videoId>`).
 
 See [`AGENTS.md`](AGENTS.md) for the full architecture and invariants, and
 [`ROADMAP.md`](ROADMAP.md) for planned work.

@@ -4,6 +4,30 @@ import type { ResolvedSetting } from '@/lib/settings'
 import { createStretchNode, type StretchNode } from '@/lib/stretchNode'
 
 /**
+ * How long the build waits for a fresh context to start before concluding the
+ * autoplay policy refused it. Generous on purpose: an allowed context usually runs
+ * within tens of milliseconds, but reading a slow start as a refusal would make a
+ * viewer who already clicked the page click again — while a real refusal only
+ * delays the "click the page" notice by this much.
+ */
+const START_TIMEOUT_MS = 1000
+
+export function needsWorklet(semitones: number, tempo: number): boolean {
+	return semitones !== 0 || (import.meta.env.BROWSER === 'safari' && tempo !== 1)
+}
+
+/**
+ * The browser won't let an AudioContext run in this page yet (autoplay policy).
+ * Nothing was captured; building again after a gesture in the page will work.
+ */
+export class AudioBlockedError extends Error {
+	constructor() {
+		super('audio is blocked until the page is clicked or typed in')
+		this.name = 'AudioBlockedError'
+	}
+}
+
+/**
  * Owns the Web Audio graph that pitch-shifts and time-stretches a single media
  * element.
  *
@@ -46,30 +70,6 @@ import { createStretchNode, type StretchNode } from '@/lib/stretchNode'
  * it captured silent for the rest of the page — they could never be captured again
  * — so the context is only closed on unload, or when it captured nothing.
  */
-/**
- * How long the build waits for a fresh context to start before concluding the
- * autoplay policy refused it. Generous on purpose: an allowed context usually runs
- * within tens of milliseconds, but reading a slow start as a refusal would make a
- * viewer who already clicked the page click again — while a real refusal only
- * delays the "click the page" notice by this much.
- */
-const START_TIMEOUT_MS = 1000
-
-export function needsWorklet(semitones: number, tempo: number): boolean {
-	return semitones !== 0 || (import.meta.env.BROWSER === 'safari' && tempo !== 1)
-}
-
-/**
- * The browser won't let an AudioContext run in this page yet (autoplay policy).
- * Nothing was captured; building again after a gesture in the page will work.
- */
-export class AudioBlockedError extends Error {
-	constructor() {
-		super('audio is blocked until the page is clicked or typed in')
-		this.name = 'AudioBlockedError'
-	}
-}
-
 class AudioEngine {
 	private ctx: AudioContext | null = null
 	private node: StretchNode | null = null
