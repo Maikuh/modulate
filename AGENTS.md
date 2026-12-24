@@ -12,7 +12,7 @@ Package manager is **bun** (`bun.lock`).
 
 - `bun run dev` — dev server, Chrome (MV3) at `.output/chrome-mv3-dev`
 - `bun run dev:firefox` — dev server, Firefox (MV2)
-- `bun run build` / `bun run build:firefox` — production build
+- `bun run build` / `bun run build:firefox` / `bun run build:safari` — production build
 - `bun run zip` / `bun run zip:firefox` — packaged extension for store upload
 - `bun run compile` — `tsc --noEmit` type check
 - `bun run lint` / `bun run lint:fix` — oxlint (`.oxlintrc.json`); whole repo minus `ignorePatterns`, with the typescript + unicorn + oxc + import + react + jsx-a11y plugins (vitest only under the test override)
@@ -21,7 +21,7 @@ Package manager is **bun** (`bun.lock`).
 
 Tests run via Vitest (`bun run test` / `test:watch`; `test:coverage` adds a V8 coverage report, HTML in `coverage/`) — happy-dom env (`*.test.ts`/`*.test.tsx`): unit specs for `lib/`, Testing Library specs for the popup and options pages, entrypoint specs for the content, injected and background scripts (each realm on its own, messages driven by hand), an audio-engine spec against a hand-rolled fake Web Audio graph (`lib/testing/fakeAudio.ts`), an integration spec running the injected script with the real engine on that same graph, and an offline spec (`lib/stretchNode.test.ts`, node environment) that runs the **real** Signalsmith processor — WASM included — quantum by quantum through `lib/testing/stretchSim.ts`: pitch across the transpose × tempo grid, latency, dropouts, and the port protocol `lib/stretchNode.ts` speaks. None of them run a real audio graph, a real render deadline or the real three-realm message flow, so also verify changes by loading the unpacked build and exercising the popup (and the options page) on a YouTube watch page — in Firefox too for anything touching the content/page channel.
 
-CI: `.github/workflows/check.yml` runs compile, lint, format check, tests and both builds on every push to `main` and every PR; `release.yml` repeats the checks before submitting a tagged release.
+CI: `.github/workflows/check.yml` runs compile, lint, format check, tests and all three builds (asserting each manifest's default icon) on every push to `main` and every PR; `release.yml` repeats the checks before submitting a tagged release, whose tag must match `package.json`. Actions are pinned to commits.
 
 ## Architecture: three realms, two message hops
 
