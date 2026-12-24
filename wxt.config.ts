@@ -11,7 +11,7 @@ export default defineConfig({
 	manifest: ({ browser, manifestVersion }) => ({
 		name: 'Modulate',
 		description:
-			'Transpose YouTube audio by semitones and change its speed without changing pitch, per video.',
+			'Change the pitch and speed of YouTube videos. Transpose songs, slow them down at the same pitch, and save settings for each video.',
 		// `activeTab`: opening the popup grants it the active tab's URL (no install
 		// warning), which tells a YouTube tab that predates an install or update — and
 		// so has no content script yet — apart from a tab on another site.
