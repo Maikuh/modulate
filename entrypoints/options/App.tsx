@@ -19,6 +19,8 @@ import {
 const SEARCH_FROM = 6
 
 function App() {
+	/** Whether storage was read: until then there is nothing true to show. */
+	const loaded = useSignal(false)
 	const global = useSignal(true)
 	const videos = useSignal<Record<string, VideoSetting>>({})
 	const error = useSignal<string | null>(null)
@@ -33,6 +35,7 @@ function App() {
 		const [g, v] = await Promise.all([globalEnabled.getValue(), listVideoSettings()])
 		global.value = g
 		videos.value = v
+		loaded.value = true
 	}
 
 	// Mount-once load; refresh only writes stable signals. The watchers keep this
@@ -51,9 +54,8 @@ function App() {
 	}, [])
 
 	/**
-	 * Re-read storage into the signals, reporting instead of silently leaving the
-	 * initial defaults on screen — those defaults read as "master switch on, no
-	 * saved videos", which is indistinguishable from a wiped configuration.
+	 * Re-read storage into the signals, reporting a failure: a page left without
+	 * settings, or with old ones, has to say why.
 	 */
 	async function reload(reason: string): Promise<boolean> {
 		try {
@@ -128,7 +130,7 @@ function App() {
 	}
 
 	return (
-		<div className="options">
+		<div className="options" aria-busy={!loaded.value}>
 			<header className="o-head">
 				<span className="o-mark">
 					<Logo />
@@ -148,156 +150,165 @@ function App() {
 				</p>
 			)}
 
-			<section className="o-section">
-				<div className="o-section__head">
-					<span className="o-section__icon">
-						<PowerIcon />
-					</span>
-					<div>
-						<h2 className="o-section__title">General</h2>
-						<p className="o-section__desc">Master switch for every video.</p>
-					</div>
-				</div>
-				<div className="card">
-					<div className="row">
-						<div className="row__text">
-							<span className="row__label">Enable Modulate</span>
-							<span className="row__desc">Turn all pitch and tempo processing on or off.</span>
-						</div>
-						<Toggle checked={global.value} aria-label="Enable Modulate" onChange={toggleGlobal} />
-					</div>
-				</div>
-			</section>
-
-			<section className="o-section">
-				<div className="o-section__head">
-					<span className="o-section__icon">
-						<FilmIcon />
-					</span>
-					<div>
-						<h2 className="o-section__title">Saved Videos</h2>
-						<p className="o-section__desc">
-							Per-video pitch and tempo{videoEntries.length > 0 ? ` · ${videoEntries.length}` : ''}.
-						</p>
-					</div>
-				</div>
-				<div className="card">
-					{videoEntries.length === 0 ? (
-						<div className="o-empty">
-							<FilmIcon className="o-empty__icon" />
-							<p>No saved videos yet. Tune any YouTube video and it will appear here.</p>
-						</div>
-					) : (
-						<>
-							{videoEntries.length > SEARCH_FROM && (
-								<div className="o-search">
-									<input
-										type="search"
-										className="o-search__input"
-										placeholder="Search saved videos"
-										aria-label="Search saved videos"
-										value={query.value}
-										onInput={(e) => (query.value = e.currentTarget.value)}
-									/>
-								</div>
-							)}
-							{shown.length === 0 && (
-								<p className="o-nomatch">No saved video matches “{query.value.trim()}”.</p>
-							)}
-							<div className="vlist">
-								{shown.map(([id, s]) => {
-									const label = s.title ?? id
-									return (
-										<div className={`vrow${s.enabled ? '' : ' vrow--off'}`} key={id}>
-											<a
-												className="vrow__main"
-												href={`https://www.youtube.com/watch?v=${id}`}
-												target="_blank"
-												rel="noreferrer"
-												title={label}
-												aria-label={`Open ${label} on YouTube`}
-											>
-												<img
-													className="vrow__thumb"
-													src={`https://i.ytimg.com/vi/${id}/mqdefault.jpg`}
-													alt=""
-													loading="lazy"
-													onError={(e) => {
-														e.currentTarget.style.visibility = 'hidden'
-													}}
-												/>
-												<div className="vrow__info">
-													<span className="vrow__id">{label}</span>
-													<div className="vrow__chips">
-														<span className="chip">{formatSemitones(s.semitones)} st</span>
-														<span className="chip">{s.tempo.toFixed(2)}×</span>
-													</div>
-												</div>
-											</a>
-											<Toggle
-												checked={s.enabled}
-												aria-label={`Apply settings to ${label}`}
-												onChange={(enabled) =>
-													void persist(async () => {
-														await setVideoSetting(id, { enabled })
-													})
-												}
-											/>
-											<button
-												className="icon-btn"
-												// Names the row, not just the action: a screen reader on a list of
-												// twenty would otherwise announce twenty buttons called "Remove".
-												aria-label={`Remove ${label}`}
-												onClick={() =>
-													// No re-read here: the storage watcher does it, and folding
-													// it in would report a failed read as a failed save.
-													void persist(() => removeVideoSetting(id))
-												}
-											>
-												<TrashIcon />
-											</button>
-										</div>
-									)
-								})}
+			{loaded.value && (
+				<>
+					<section className="o-section">
+						<div className="o-section__head">
+							<span className="o-section__icon">
+								<PowerIcon />
+							</span>
+							<div>
+								<h2 className="o-section__title">General</h2>
+								<p className="o-section__desc">Master switch for every video.</p>
 							</div>
-							{confirmingClear.value ? (
-								<div className="vrow-actions">
-									<span id="clear-question" className="vrow-actions__question">
-										{clearQuestion}
-									</span>
-									<button
-										ref={cancelRef}
-										className="btn"
-										aria-describedby="clear-question"
-										onClick={() => (confirmingClear.value = false)}
-										onKeyDown={dismissOnEscape}
-									>
-										Cancel
-									</button>
-									<button
-										className="btn btn--danger"
-										aria-describedby="clear-question"
-										onClick={clearAll}
-										onKeyDown={dismissOnEscape}
-									>
-										Remove all
-									</button>
+						</div>
+						<div className="card">
+							<div className="row">
+								<div className="row__text">
+									<span className="row__label">Enable Modulate</span>
+									<span className="row__desc">Turn all pitch and tempo processing on or off.</span>
+								</div>
+								<Toggle
+									checked={global.value}
+									aria-label="Enable Modulate"
+									onChange={toggleGlobal}
+								/>
+							</div>
+						</div>
+					</section>
+
+					<section className="o-section">
+						<div className="o-section__head">
+							<span className="o-section__icon">
+								<FilmIcon />
+							</span>
+							<div>
+								<h2 className="o-section__title">Saved Videos</h2>
+								<p className="o-section__desc">
+									Per-video pitch and tempo
+									{videoEntries.length > 0 ? ` · ${videoEntries.length}` : ''}.
+								</p>
+							</div>
+						</div>
+						<div className="card">
+							{videoEntries.length === 0 ? (
+								<div className="o-empty">
+									<FilmIcon className="o-empty__icon" />
+									<p>No saved videos yet. Tune any YouTube video and it will appear here.</p>
 								</div>
 							) : (
-								<div className="vrow-actions">
-									<button
-										ref={clearRef}
-										className="btn btn--danger"
-										onClick={() => (confirmingClear.value = true)}
-									>
-										Clear all
-									</button>
-								</div>
+								<>
+									{videoEntries.length > SEARCH_FROM && (
+										<div className="o-search">
+											<input
+												type="search"
+												className="o-search__input"
+												placeholder="Search saved videos"
+												aria-label="Search saved videos"
+												value={query.value}
+												onInput={(e) => (query.value = e.currentTarget.value)}
+											/>
+										</div>
+									)}
+									{shown.length === 0 && (
+										<p className="o-nomatch">No saved video matches “{query.value.trim()}”.</p>
+									)}
+									<div className="vlist">
+										{shown.map(([id, s]) => {
+											const label = s.title ?? id
+											return (
+												<div className={`vrow${s.enabled ? '' : ' vrow--off'}`} key={id}>
+													<a
+														className="vrow__main"
+														href={`https://www.youtube.com/watch?v=${id}`}
+														target="_blank"
+														rel="noreferrer"
+														title={label}
+														aria-label={`Open ${label} on YouTube`}
+													>
+														<img
+															className="vrow__thumb"
+															src={`https://i.ytimg.com/vi/${id}/mqdefault.jpg`}
+															alt=""
+															loading="lazy"
+															onError={(e) => {
+																e.currentTarget.style.visibility = 'hidden'
+															}}
+														/>
+														<div className="vrow__info">
+															<span className="vrow__id">{label}</span>
+															<div className="vrow__chips">
+																<span className="chip">{formatSemitones(s.semitones)} st</span>
+																<span className="chip">{s.tempo.toFixed(2)}×</span>
+															</div>
+														</div>
+													</a>
+													<Toggle
+														checked={s.enabled}
+														aria-label={`Apply settings to ${label}`}
+														onChange={(enabled) =>
+															void persist(async () => {
+																await setVideoSetting(id, { enabled })
+															})
+														}
+													/>
+													<button
+														className="icon-btn"
+														// Names the row, not just the action: a screen reader on a list of
+														// twenty would otherwise announce twenty buttons called "Remove".
+														aria-label={`Remove ${label}`}
+														onClick={() =>
+															// No re-read here: the storage watcher does it, and folding
+															// it in would report a failed read as a failed save.
+															void persist(() => removeVideoSetting(id))
+														}
+													>
+														<TrashIcon />
+													</button>
+												</div>
+											)
+										})}
+									</div>
+									{confirmingClear.value ? (
+										<div className="vrow-actions">
+											<span id="clear-question" className="vrow-actions__question">
+												{clearQuestion}
+											</span>
+											<button
+												ref={cancelRef}
+												className="btn"
+												aria-describedby="clear-question"
+												onClick={() => (confirmingClear.value = false)}
+												onKeyDown={dismissOnEscape}
+											>
+												Cancel
+											</button>
+											<button
+												className="btn btn--danger"
+												aria-describedby="clear-question"
+												onClick={clearAll}
+												onKeyDown={dismissOnEscape}
+											>
+												Remove all
+											</button>
+										</div>
+									) : (
+										<div className="vrow-actions">
+											<button
+												ref={clearRef}
+												className="btn btn--danger"
+												onClick={() => (confirmingClear.value = true)}
+											>
+												Clear all
+											</button>
+										</div>
+									)}
+								</>
 							)}
-						</>
-					)}
-				</div>
-			</section>
+						</div>
+					</section>
+				</>
+			)}
 		</div>
 	)
 }

@@ -58,6 +58,19 @@ describe('options App', () => {
 		expect(await globalEnabled.getValue()).toBe(true)
 	})
 
+	// Defaults read as "on, nothing saved": indistinguishable from wiped settings.
+	it('shows no settings until storage is read, nor when it cannot be', async () => {
+		vi.spyOn(console, 'error').mockImplementation(() => {})
+		const get = vi.spyOn(fakeBrowser.storage.local, 'get').mockRejectedValue(new Error('io'))
+		const { view } = renderApp()
+		expect(view.queryByLabelText('Enable Modulate')).not.toBeInTheDocument()
+
+		expect(await view.findByRole('alert')).toHaveTextContent(/could not read/i)
+		expect(view.queryByLabelText('Enable Modulate')).not.toBeInTheDocument()
+		expect(view.queryByText(/No saved videos yet/i)).not.toBeInTheDocument()
+		get.mockRestore()
+	})
+
 	it('shows the empty state when no videos are saved', async () => {
 		const { view } = renderApp()
 		expect(await view.findByText(/No saved videos yet/i)).toBeInTheDocument()
