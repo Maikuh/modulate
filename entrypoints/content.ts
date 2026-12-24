@@ -246,8 +246,8 @@ export default defineContentScript({
 
 		/**
 		 * Serializes storage mutations. Every per-video write is read-modify-write —
-		 * the `NUDGE_*` cases read the current value, and `setVideoSetting` itself
-		 * rewrites the whole `videoSettings` record — so overlapping handlers lose
+		 * the `NUDGE_*` cases read the current value, and `setVideoSetting` merges
+		 * into the video's stored entry — so overlapping handlers lose
 		 * updates: holding a keyboard shortcut fires on OS key repeat (~30/s), and
 		 * without this every message in the burst reads the same starting value and
 		 * writes the same result. A popup `SET_*` racing a shortcut loses one of the

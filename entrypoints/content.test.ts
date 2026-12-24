@@ -307,7 +307,7 @@ describe('content script', () => {
 			cs.stop()
 		})
 
-		// setVideoSetting rewrites the whole record, so two writes in flight together
+		// setVideoSetting merges into the stored entry, so two writes in flight together
 		// (a popup slider racing a shortcut) used to lose one of the two changes.
 		it('keeps both of two writes that arrive together', async () => {
 			const cs = await startContentScript()
