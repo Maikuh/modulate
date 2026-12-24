@@ -5,6 +5,8 @@ import { defineConfig } from 'wxt'
 export default defineConfig({
 	modules: ['@wxt-dev/auto-icons'],
 	autoIcons: { baseIconPath: 'assets/icon.svg' },
+	// The sources ZIP takes every file in the repo; store listing images aren't source.
+	zip: { excludeSources: ['store/**'] },
 	vite: () => ({ plugins: [preact()] }),
 	manifest: ({ browser, manifestVersion }) => ({
 		name: 'Modulate',
