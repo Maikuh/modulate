@@ -5,7 +5,7 @@ import { defineConfig } from 'wxt'
 export default defineConfig({
 	modules: ['@wxt-dev/auto-icons'],
 	vite: () => ({ plugins: [preact()] }),
-	manifest: ({ browser }) => ({
+	manifest: ({ browser, manifestVersion }) => ({
 		name: 'Modulate',
 		description:
 			'Transpose YouTube audio by semitones and change its speed without changing pitch, per video.',
@@ -26,7 +26,9 @@ export default defineConfig({
 		// Grayscale toolbar icon by default; the background script swaps in the
 		// colored set per tab while on a video (see entrypoints/background.ts). The
 		// disabled set is produced by modules/generate-disabled-icons.ts.
-		action: {
+		// WXT adds the popup under the MV2 key before it would convert `action`, and
+		// then drops `action`: use the final key.
+		[manifestVersion === 2 ? 'browser_action' : 'action']: {
 			default_icon: {
 				16: 'icons-disabled/16.png',
 				32: 'icons-disabled/32.png',
